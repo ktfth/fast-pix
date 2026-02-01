@@ -1,0 +1,27 @@
+{
+  "name": "fastpix-bff-tests",
+  "version": "1.0.0",
+  "description": "Testes de API para FastPix BFF",
+  "scripts": {
+    "test": "newman run ../../postman/FastPix-BFF.postman_collection.json -e ../../postman/environments/local.postman_environment.json",
+    "test:local": "newman run ../../postman/FastPix-BFF.postman_collection.json -e ../../postman/environments/local.postman_environment.json",
+    "test:sandbox": "newman run ../../postman/FastPix-BFF.postman_collection.json -e ../../postman/environments/sandbox.postman_environment.json",
+    "test:production": "newman run ../../postman/FastPix-BFF.postman_collection.json -e ../../postman/environments/production.postman_environment.json",
+    "test:smoke": "newman run ../../postman/FastPix-BFF.postman_collection.json -e ../../postman/environments/local.postman_environment.json --folder Health",
+    "test:flow": "newman run ../../postman/FastPix-BFF.postman_collection.json -e ../../postman/environments/local.postman_environment.json --folder \"Fluxo Completo\"",
+    "test:report": "newman run ../../postman/FastPix-BFF.postman_collection.json -e ../../postman/environments/local.postman_environment.json -r cli,htmlextra --reporter-htmlextra-export ./reports/report.html",
+    "test:ci": "newman run ../../postman/FastPix-BFF.postman_collection.json -e ../../postman/environments/local.postman_environment.json -r cli,junit --reporter-junit-export ./reports/junit.xml"
+  },
+  "devDependencies": {
+    "newman": "^6.0.0",
+    "newman-reporter-htmlextra": "^1.23.0"
+  },
+  "keywords": [
+    "api-testing",
+    "newman",
+    "postman",
+    "fastpix"
+  ],
+  "author": "FastPix Team",
+  "license": "MIT"
+}

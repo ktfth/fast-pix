@@ -1,0 +1,498 @@
+using System.Globalization;
+using System.IO.Compression;
+using System.Net.Http.Headers;
+using System.Security.Claims;
+using System.Text;
+using System.Threading.RateLimiting;
+using FastPixBff.Auth;
+using FastPixBff.Data;
+using FastPixBff.Entities;
+using FastPixBff.Models;
+using FastPixBff.Services;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Diagnostics;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.AspNetCore.ResponseCompression;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
+using Microsoft.Extensions.Options;
+using Microsoft.IdentityModel.Tokens;
+
+var builder = WebApplication.CreateBuilder(args);
+
+// ===== JWT AUTHENTICATION =====
+var jwtSettings = builder.Configuration.GetSection(JwtSettings.SectionName).Get<JwtSettings>()
+    ?? new JwtSettings();
+
+if (string.IsNullOrWhiteSpace(jwtSettings.Secret) || jwtSettings.Secret.Length < 32)
+{
+    throw new InvalidOperationException("Jwt:Secret deve ter ao menos 32 caracteres.");
+}
+
+builder.Services.Configure<JwtSettings>(builder.Configuration.GetSection(JwtSettings.SectionName));
+builder.Services.Configure<AuthSeedOptions>(builder.Configuration.GetSection(AuthSeedOptions.SectionName));
+builder.Services.AddSingleton<ITokenService, TokenService>();
+
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
+    {
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuer = true,
+            ValidateAudience = true,
+            ValidateLifetime = true,
+            ValidateIssuerSigningKey = true,
+            ValidIssuer = jwtSettings.Issuer,
+            ValidAudience = jwtSettings.Audience,
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSettings.Secret)),
+            ClockSkew = TimeSpan.Zero,
+            NameClaimType = ClaimTypes.NameIdentifier
+        };
+    });
+
+builder.Services.AddAuthorization(options =>
+{
+    options.AddPolicy("charges:read", policy => policy.RequireClaim("scope", "charges:read", "charges:write", "charges:*"));
+    options.AddPolicy("charges:write", policy => policy.RequireClaim("scope", "charges:write", "charges:*"));
+});
+
+// ===== CONFIGURAÇÕES DE PRODUÇÃO =====
+builder.Services.AddResponseCompression(o =>
+{
+    o.EnableForHttps = true;
+    o.Providers.Add<BrotliCompressionProvider>();
+    o.Providers.Add<GzipCompressionProvider>();
+});
+builder.Services.Configure<BrotliCompressionProviderOptions>(o => o.Level = CompressionLevel.Fastest);
+
+builder.Services.AddRateLimiter(o =>
+{
+    o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    o.AddFixedWindowLimiter("api", opt =>
+    {
+        opt.PermitLimit = builder.Configuration.GetValue("RateLimiting:PermitLimit", 100);
+        opt.Window = TimeSpan.FromMinutes(1);
+        opt.QueueLimit = 10;
+        opt.QueueProcessingOrder = QueueProcessingOrder.OldestFirst;
+    });
+    o.AddFixedWindowLimiter("webhook", opt =>
+    {
+        opt.PermitLimit = builder.Configuration.GetValue("RateLimiting:WebhookPermitLimit", 500);
+        opt.Window = TimeSpan.FromMinutes(1);
+    });
+});
+
+// Swagger
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddSwaggerGen();
+
+// Database com retry
+builder.Services.AddDbContext<FastPixDbContext>(o =>
+{
+    o.UseSqlServer(
+        builder.Configuration.GetConnectionString("DefaultConnection"),
+        sql =>
+        {
+            sql.EnableRetryOnFailure(maxRetryCount: 3, maxRetryDelay: TimeSpan.FromSeconds(5), errorNumbersToAdd: null);
+            sql.CommandTimeout(30);
+        });
+});
+
+// Serviços
+builder.Services.AddScoped<IChargeService, ChargeService>();
+
+// Health checks
+var asaasBaseUrl = builder.Configuration["Asaas:BaseUrl"] ?? "https://api-sandbox.asaas.com/v3/";
+builder.Services.AddHealthChecks()
+    .AddSqlServer(
+        builder.Configuration.GetConnectionString("DefaultConnection")!,
+        name: "database",
+        failureStatus: HealthStatus.Degraded,
+        tags: ["db", "sql"])
+    .AddUrlGroup(
+        new Uri(asaasBaseUrl),
+        name: "asaas-api",
+        failureStatus: HealthStatus.Degraded,
+        tags: ["external", "asaas"]);
+
+// Serviço Asaas
+if (builder.Configuration.GetValue<bool>("Asaas:UseMock"))
+{
+    builder.Services.AddSingleton<IAsaasService, MockAsaasService>();
+}
+else
+{
+    builder.Services.AddHttpClient<IAsaasService, AsaasService>((sp, http) =>
+    {
+        var config = sp.GetRequiredService<IConfiguration>();
+        http.BaseAddress = new Uri(config["Asaas:BaseUrl"] ?? asaasBaseUrl);
+        http.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+        http.DefaultRequestHeaders.Add("User-Agent", config["Asaas:UserAgent"] ?? "FastPixBff/1.0");
+        http.DefaultRequestHeaders.Add("access_token", config["Asaas:AccessToken"]);
+        http.Timeout = TimeSpan.FromSeconds(30);
+    })
+    .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+    {
+        PooledConnectionLifetime = TimeSpan.FromMinutes(2),
+        MaxConnectionsPerServer = 50,
+        EnableMultipleHttp2Connections = true
+    })
+    .AddStandardResilienceHandler(o =>
+    {
+        o.Retry.MaxRetryAttempts = 3;
+        o.Retry.Delay = TimeSpan.FromMilliseconds(500);
+        o.CircuitBreaker.BreakDuration = TimeSpan.FromSeconds(30);
+        o.AttemptTimeout.Timeout = TimeSpan.FromSeconds(10);
+        o.TotalRequestTimeout.Timeout = TimeSpan.FromSeconds(30);
+    });
+}
+
+builder.Services.AddProblemDetails();
+
+var app = builder.Build();
+
+// ===== AUTH SEED =====
+using (var scope = app.Services.CreateScope())
+{
+    var db = scope.ServiceProvider.GetRequiredService<FastPixDbContext>();
+    db.Database.Migrate();
+    var authSeed = scope.ServiceProvider.GetRequiredService<IOptions<AuthSeedOptions>>().Value;
+    var logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
+    AuthSeeder.SeedAsync(db, authSeed, logger).GetAwaiter().GetResult();
+}
+
+// ===== MIDDLEWARE =====
+app.UseExceptionHandler(error =>
+{
+    error.Run(async ctx =>
+    {
+        var ex = ctx.Features.Get<IExceptionHandlerFeature>()?.Error;
+        var logger = ctx.RequestServices.GetRequiredService<ILogger<Program>>();
+        logger.LogError(ex, "Erro nao tratado: {Message}", ex?.Message);
+
+        ctx.Response.StatusCode = StatusCodes.Status500InternalServerError;
+        ctx.Response.ContentType = "application/problem+json";
+        await ctx.Response.WriteAsJsonAsync(new
+        {
+            type = "https://tools.ietf.org/html/rfc7231#section-6.6.1",
+            title = "Erro interno do servidor",
+            status = 500,
+            traceId = ctx.TraceIdentifier
+        });
+    });
+});
+
+app.Use(async (ctx, next) =>
+{
+    ctx.Response.Headers["X-Content-Type-Options"] = "nosniff";
+    ctx.Response.Headers["X-Frame-Options"] = "DENY";
+    ctx.Response.Headers["X-XSS-Protection"] = "1; mode=block";
+    ctx.Response.Headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
+    await next();
+});
+
+app.UseResponseCompression();
+app.UseRateLimiter();
+
+if (app.Environment.IsDevelopment())
+{
+    app.UseSwagger();
+    app.UseSwaggerUI();
+}
+else
+{
+    app.UseHttpsRedirection();
+    app.UseHsts();
+}
+
+app.UseAuthentication();
+app.UseAuthorization();
+
+// ===== ENDPOINTS =====
+
+// Health checks
+app.MapHealthChecks("/health", new HealthCheckOptions
+{
+    ResponseWriter = async (ctx, report) =>
+    {
+        ctx.Response.ContentType = "application/json";
+        await ctx.Response.WriteAsJsonAsync(new
+        {
+            status = report.Status.ToString(),
+            duration = report.TotalDuration.TotalMilliseconds,
+            checks = report.Entries.Select(e => new
+            {
+                name = e.Key,
+                status = e.Value.Status.ToString(),
+                duration = e.Value.Duration.TotalMilliseconds,
+                error = e.Value.Exception?.Message
+            })
+        });
+    }
+});
+
+app.MapGet("/health/live", () => Results.Ok(new { status = "ok" })).ExcludeFromDescription();
+
+// Root
+app.MapGet("/", () => Results.Ok(new { name = "FastPix" }))
+    .AllowAnonymous()
+    .ExcludeFromDescription();
+
+app.MapGet("/health/ready", async (FastPixDbContext db, CancellationToken ct) =>
+{
+    try
+    {
+        await db.Database.CanConnectAsync(ct);
+        return Results.Ok(new { status = "ready" });
+    }
+    catch
+    {
+        return Results.StatusCode(503);
+    }
+}).ExcludeFromDescription();
+
+// === AUTH ===
+app.MapPost("/auth/token", async (
+    TokenRequest request,
+    FastPixDbContext db,
+    ITokenService tokenService,
+    CancellationToken ct) =>
+{
+    var client = await db.ApiClients
+        .FirstOrDefaultAsync(c => c.ClientId == request.ClientId && c.IsActive, ct);
+
+    if (client == null)
+        return Results.Unauthorized();
+
+    // Verificar secret
+    if (!SecretHasher.Verify(request.ClientSecret, client.SecretHash))
+        return Results.Unauthorized();
+
+    // Atualizar último acesso
+    client.LastAccessAt = DateTime.UtcNow;
+    await db.SaveChangesAsync(ct);
+
+    var scopes = client.Scopes.Split(',', StringSplitOptions.RemoveEmptyEntries);
+    var token = tokenService.GenerateToken(client.ClientId, client.Name, scopes);
+
+    return Results.Ok(new
+    {
+        accessToken = token,
+        tokenType = "Bearer",
+        expiresIn = jwtSettings.ExpirationMinutes * 60
+    });
+})
+.AllowAnonymous()
+.WithName("GetToken")
+.WithDescription("Gera token JWT para autenticação");
+
+// === CHARGES ===
+app.MapPost("/api/charges/pix", [Authorize(Policy = "charges:write")] async (
+    PixChargeRequest req,
+    IChargeService chargeService,
+    HttpContext ctx,
+    CancellationToken ct) =>
+{
+    var errors = ValidatePixChargeRequest(req);
+    if (errors.Count > 0)
+        return Results.ValidationProblem(errors);
+
+    var clientId = ctx.User.FindFirstValue(ClaimTypes.NameIdentifier);
+    var ipAddress = ctx.Connection.RemoteIpAddress?.ToString();
+
+    try
+    {
+        var charge = await chargeService.CreateChargeAsync(req, clientId, ipAddress, ct);
+
+    return Results.Ok(new PixChargeResponse(
+            charge.AsaasPaymentId!,
+            charge.Status.ToString().ToUpperInvariant(),
+            charge.SubscriberId.ToString(),
+            charge.PixEncodedImage,
+            charge.PixPayload,
+            charge.PixExpiresAt?.ToString("o"),
+            charge.DueDate.ToString("yyyy-MM-dd")));
+    }
+    catch (AsaasException ex)
+    {
+        return Results.Problem(
+            detail: ex.Message,
+            statusCode: (int)ex.StatusCode,
+            title: "Erro ao criar cobranca Pix");
+    }
+})
+.RequireRateLimiting("api")
+.WithName("CreatePixCharge")
+.WithDescription("Cria uma nova cobrança Pix");
+
+app.MapGet("/api/charges/{id}", [Authorize(Policy = "charges:read")] async (
+    string id,
+    IChargeService chargeService,
+    CancellationToken ct) =>
+{
+    Charge? charge = null;
+
+    // Tentar buscar por GUID
+    if (Guid.TryParse(id, out var guid))
+    {
+        charge = await chargeService.GetChargeByIdAsync(guid, ct);
+    }
+
+    // Tentar buscar por AsaasId
+    charge ??= await chargeService.GetChargeByAsaasIdAsync(id, ct);
+
+    if (charge == null)
+        return Results.NotFound(new { error = "Cobranca nao encontrada" });
+
+    return Results.Ok(new
+    {
+        id = charge.AsaasPaymentId ?? charge.Id.ToString(),
+        asaasPaymentId = charge.AsaasPaymentId,
+        status = charge.Status.ToString().ToUpperInvariant(),
+        amount = charge.Amount,
+        dueDate = charge.DueDate.ToString("yyyy-MM-dd"),
+        paidAt = charge.PaidAt?.ToString("o"),
+        createdAt = charge.CreatedAt.ToString("o"),
+        subscriber = new
+        {
+            id = charge.Subscriber.Id,
+            name = charge.Subscriber.Name,
+            cpfCnpj = charge.Subscriber.GetMaskedCpfCnpj(), // LGPD: mascarado
+            email = charge.Subscriber.GetMaskedEmail() // LGPD: mascarado
+        }
+    });
+})
+.RequireRateLimiting("api")
+.WithName("GetCharge")
+.WithDescription("Consulta uma cobrança por ID");
+
+app.MapGet("/api/charges", [Authorize(Policy = "charges:read")] async (
+    string? externalReference,
+    IChargeService chargeService,
+    CancellationToken ct) =>
+{
+    if (string.IsNullOrEmpty(externalReference))
+        return Results.BadRequest(new { error = "externalReference e obrigatorio" });
+
+    var charge = await chargeService.GetChargeByExternalReferenceAsync(externalReference, ct);
+
+    if (charge == null)
+        return Results.NotFound(new { error = "Cobranca nao encontrada" });
+
+    return Results.Ok(new
+    {
+        id = charge.AsaasPaymentId ?? charge.Id.ToString(),
+        asaasPaymentId = charge.AsaasPaymentId,
+        status = charge.Status.ToString().ToUpperInvariant(),
+        amount = charge.Amount,
+        dueDate = charge.DueDate.ToString("yyyy-MM-dd"),
+        paidAt = charge.PaidAt?.ToString("o")
+    });
+})
+.RequireRateLimiting("api")
+.WithName("GetChargeByReference")
+.WithDescription("Consulta cobrança por referência externa");
+
+// === WEBHOOK ===
+app.MapPost("/webhooks/asaas", async (
+    HttpRequest http,
+    IAsaasService asaas,
+    IChargeService chargeService,
+    ILogger<Program> log,
+    CancellationToken ct) =>
+{
+    if (!string.IsNullOrWhiteSpace(asaas.WebhookToken))
+    {
+        if (!http.Headers.TryGetValue("asaas-access-token", out var token) || token != asaas.WebhookToken)
+        {
+            log.LogWarning("Webhook rejeitado: token invalido");
+            return Results.Unauthorized();
+        }
+    }
+
+    AsaasWebhookEvent? payload;
+    try
+    {
+        payload = await http.ReadFromJsonAsync<AsaasWebhookEvent>(ct);
+    }
+    catch
+    {
+        return Results.BadRequest(new { error = "Payload invalido." });
+    }
+
+    if (payload?.Payment == null)
+        return Results.BadRequest(new { error = "Payload invalido." });
+
+    log.LogInformation("Webhook: {Event}, PaymentId: {Id}", payload.Event, payload.Payment.Id);
+
+    // Mapear status do Asaas para status local
+    var newStatus = MapAsaasStatus(payload.Payment.Status);
+    if (newStatus.HasValue)
+    {
+        await chargeService.UpdateChargeStatusAsync(payload.Payment.Id, newStatus.Value, "WEBHOOK", null, ct);
+    }
+
+    return Results.Ok(new { received = true });
+})
+.RequireRateLimiting("webhook")
+.AllowAnonymous()
+.WithName("AsaasWebhook")
+.ExcludeFromDescription();
+
+app.Run();
+
+// ===== HELPERS =====
+
+static Dictionary<string, string[]> ValidatePixChargeRequest(PixChargeRequest req)
+{
+    var errors = new Dictionary<string, string[]>();
+
+    if (string.IsNullOrWhiteSpace(req.Name))
+        errors["name"] = ["Nome do cliente e obrigatorio."];
+    else if (req.Name.Length > 200)
+        errors["name"] = ["Nome deve ter no maximo 200 caracteres."];
+
+    if (string.IsNullOrWhiteSpace(req.CpfCnpj))
+        errors["cpfCnpj"] = ["CPF/CNPJ e obrigatorio."];
+    else if (!IsValidCpfCnpj(req.CpfCnpj))
+        errors["cpfCnpj"] = ["CPF/CNPJ invalido."];
+
+    if (req.Amount <= 0)
+        errors["amount"] = ["Valor deve ser maior que zero."];
+    else if (req.Amount > 999999999.99m)
+        errors["amount"] = ["Valor excede o limite permitido."];
+
+    if (req.Email is not null && req.Email.Length > 254)
+        errors["email"] = ["Email deve ter no maximo 254 caracteres."];
+
+    if (req.Description is not null && req.Description.Length > 500)
+        errors["description"] = ["Descricao deve ter no maximo 500 caracteres."];
+
+    return errors;
+}
+
+static bool IsValidCpfCnpj(string value)
+{
+    var digits = new string(value.Where(char.IsDigit).ToArray());
+    return digits.Length == 11 || digits.Length == 14;
+}
+
+static ChargeStatus? MapAsaasStatus(string asaasStatus) => asaasStatus.ToUpperInvariant() switch
+{
+    "PENDING" => ChargeStatus.Pending,
+    "RECEIVED" => ChargeStatus.Received,
+    "CONFIRMED" => ChargeStatus.Confirmed,
+    "OVERDUE" => ChargeStatus.Overdue,
+    "REFUNDED" => ChargeStatus.Refunded,
+    "RECEIVED_IN_CASH" => ChargeStatus.Received,
+    "REFUND_REQUESTED" => ChargeStatus.Refunded,
+    "DELETED" => ChargeStatus.Canceled,
+    _ => null
+};
+
+public partial class Program { }
+
+// Request para autenticação
+public sealed record TokenRequest(string ClientId, string ClientSecret);
