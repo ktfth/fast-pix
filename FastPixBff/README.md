@@ -43,7 +43,8 @@ setx Auth__Clients__0__Scopes "charges:read,charges:write"
 - `GET /api/charges/{paymentId}`
 - `POST /webhooks/asaas`
 - `GET /health`
-- Swagger UI: `GET /swagger` (somente em Development)
+- Swagger UI: `GET /docs`
+- Docs vivas: `GET /docs`
 
 ## Exemplo de cobranca Pix
 
@@ -71,3 +72,7 @@ Antes de executar, preencha no ambiente:
 
 Depois rode a pasta `Charges` ou o `Fluxo Completo`. As chamadas protegidas usam
 `Authorization: Bearer {{accessToken}}` automaticamente.
+
+## Especificacao tecnica
+
+Consulte `docs/TECHNICAL_SPEC.md`.

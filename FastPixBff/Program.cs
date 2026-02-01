@@ -56,6 +56,9 @@ builder.Services.AddAuthorization(options =>
 {
     options.AddPolicy("charges:read", policy => policy.RequireClaim("scope", "charges:read", "charges:write", "charges:*"));
     options.AddPolicy("charges:write", policy => policy.RequireClaim("scope", "charges:write", "charges:*"));
+    options.FallbackPolicy = new AuthorizationPolicyBuilder()
+        .RequireAuthenticatedUser()
+        .Build();
 });
 
 // ===== CONFIGURAÇÕES DE PRODUÇÃO =====
@@ -153,6 +156,9 @@ builder.Services.AddProblemDetails();
 
 var app = builder.Build();
 
+var docsEnabled = builder.Configuration.GetValue("Docs:Enabled", true);
+var docsRoutePrefix = builder.Configuration["Docs:RoutePrefix"] ?? "docs";
+
 // ===== AUTH SEED =====
 using (var scope = app.Services.CreateScope())
 {
@@ -196,12 +202,17 @@ app.Use(async (ctx, next) =>
 app.UseResponseCompression();
 app.UseRateLimiter();
 
-if (app.Environment.IsDevelopment())
+if (docsEnabled)
 {
     app.UseSwagger();
-    app.UseSwaggerUI();
+    app.UseSwaggerUI(o =>
+    {
+        o.RoutePrefix = docsRoutePrefix;
+        o.SwaggerEndpoint("/swagger/v1/swagger.json", "FastPix BFF API v1");
+    });
 }
-else
+
+if (!app.Environment.IsDevelopment())
 {
     app.UseHttpsRedirection();
     app.UseHsts();
@@ -237,7 +248,6 @@ app.MapGet("/health/live", () => Results.Ok(new { status = "ok" })).ExcludeFromD
 
 // Root
 app.MapGet("/", () => Results.Ok(new { name = "FastPix" }))
-    .AllowAnonymous()
     .ExcludeFromDescription();
 
 app.MapGet("/health/ready", async (FastPixDbContext db, CancellationToken ct) =>
@@ -284,7 +294,6 @@ app.MapPost("/auth/token", async (
         expiresIn = jwtSettings.ExpirationMinutes * 60
     });
 })
-.AllowAnonymous()
 .WithName("GetToken")
 .WithDescription("Gera token JWT para autenticação");
 
@@ -437,7 +446,6 @@ app.MapPost("/webhooks/asaas", async (
     return Results.Ok(new { received = true });
 })
 .RequireRateLimiting("webhook")
-.AllowAnonymous()
 .WithName("AsaasWebhook")
 .ExcludeFromDescription();
 
