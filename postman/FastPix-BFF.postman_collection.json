@@ -11,6 +11,40 @@
       "value": "http://localhost:5177"
     }
   ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "const baseUrl = pm.environment.get('baseUrl') || pm.collectionVariables.get('baseUrl');",
+          "const token = pm.environment.get('accessToken');",
+          "if (!token) {",
+          "  const clientId = pm.environment.get('clientId');",
+          "  const clientSecret = pm.environment.get('clientSecret');",
+          "  if (baseUrl && clientId && clientSecret) {",
+          "    pm.sendRequest({",
+          "      url: `${baseUrl}/auth/token`,",
+          "      method: 'POST',",
+          "      header: { 'Content-Type': 'application/json' },",
+          "      body: {",
+          "        mode: 'raw',",
+          "        raw: JSON.stringify({ clientId, clientSecret })",
+          "      }",
+          "    }, function (err, res) {",
+          "      if (!err && res && res.code === 200) {",
+          "        const json = res.json();",
+          "        if (json && json.accessToken) {",
+          "          pm.environment.set('accessToken', json.accessToken);",
+          "        }",
+          "      }",
+          "    });",
+          "  }",
+          "}"
+        ]
+      }
+    }
+  ],
   "item": [
     {
       "name": "Health",

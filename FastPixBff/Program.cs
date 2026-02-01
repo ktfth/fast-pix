@@ -87,7 +87,7 @@ builder.Services.AddRateLimiter(o =>
     });
 });
 
-// Swagger
+// Swagger (OpenAPI)
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
@@ -201,6 +201,7 @@ app.Use(async (ctx, next) =>
 
 app.UseResponseCompression();
 app.UseRateLimiter();
+app.UseStaticFiles();
 
 if (docsEnabled)
 {
@@ -209,6 +210,8 @@ if (docsEnabled)
     {
         o.RoutePrefix = docsRoutePrefix;
         o.SwaggerEndpoint("/swagger/v1/swagger.json", "FastPix BFF API v1");
+        o.EnablePersistAuthorization();
+        o.InjectJavascript("/swagger-auth.js");
     });
 }
 
@@ -294,6 +297,7 @@ app.MapPost("/auth/token", async (
         expiresIn = jwtSettings.ExpirationMinutes * 60
     });
 })
+.AllowAnonymous()
 .WithName("GetToken")
 .WithDescription("Gera token JWT para autenticação");
 
