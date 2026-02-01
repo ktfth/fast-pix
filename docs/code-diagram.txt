@@ -1,0 +1,47 @@
+title FastPix BFF - Arquitetura Técnica
+
+// Clients group
+Clientes [icon: users] {
+  Web [icon: monitor]
+  Mobile [icon: smartphone]
+  Checkout [icon: credit-card]
+}
+
+// Core BFF group
+FastPix BFF [icon: server, color: blue] {
+  API HTTP [icon: globe, label: "Minimal APIs"]
+  Autenticacao [icon: key, label: "JWT Auth"]
+  Rate Limiting [icon: filter]
+  Persistencia [icon: database, label: "Persistence (EF Core)"]
+  Integracao Asaas [icon: cloud, label: "Asaas Integration"]
+  Webhook Receiver [icon: bell, label: "Webhook"]
+  Observabilidade [icon: activity, label: "Observability"]
+  Configuracao [icon: settings, label: "Configuration"]
+}
+
+// External systems
+Asaas API [icon: cloud]
+SQL Server [icon: database]
+
+// Connections
+Web > API HTTP
+Mobile > API HTTP
+Checkout > API HTTP
+
+API HTTP > Autenticacao: autenticar JWT
+API HTTP > Rate Limiting: aplicar limites
+API HTTP > Persistencia: salvar/consultar dados
+API HTTP > Integracao Asaas: criar/consultar cobrança
+API HTTP > Observabilidade: logs, health checks
+API HTTP > Configuracao: ler configs
+
+Autenticacao > API HTTP: validar token
+Rate Limiting > API HTTP: limitar requisições
+
+Persistencia <> SQL Server: dados charges, subscribers, clients
+
+Integracao Asaas > Asaas API: criar/consultar cobrança [color: blue]
+Asaas API > Webhook Receiver: POST webhook [color: orange]
+Webhook Receiver > Persistencia: atualizar status cobrança
+
+// Observability flows

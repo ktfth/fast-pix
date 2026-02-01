@@ -16,6 +16,7 @@ using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.ResponseCompression;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
@@ -163,9 +164,9 @@ var docsRoutePrefix = builder.Configuration["Docs:RoutePrefix"] ?? "docs";
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<FastPixDbContext>();
-    db.Database.Migrate();
-    var authSeed = scope.ServiceProvider.GetRequiredService<IOptions<AuthSeedOptions>>().Value;
     var logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
+    MigrateWithRetryAsync(db, logger).GetAwaiter().GetResult();
+    var authSeed = scope.ServiceProvider.GetRequiredService<IOptions<AuthSeedOptions>>().Value;
     AuthSeeder.SeedAsync(db, authSeed, logger).GetAwaiter().GetResult();
 }
 
@@ -251,6 +252,7 @@ app.MapGet("/health/live", () => Results.Ok(new { status = "ok" })).ExcludeFromD
 
 // Root
 app.MapGet("/", () => Results.Ok(new { name = "FastPix" }))
+    .AllowAnonymous()
     .ExcludeFromDescription();
 
 app.MapGet("/health/ready", async (FastPixDbContext db, CancellationToken ct) =>
@@ -503,6 +505,36 @@ static ChargeStatus? MapAsaasStatus(string asaasStatus) => asaasStatus.ToUpperIn
     "DELETED" => ChargeStatus.Canceled,
     _ => null
 };
+
+static async Task MigrateWithRetryAsync(FastPixDbContext db, ILogger logger, int maxAttempts = 10)
+{
+    for (var attempt = 1; attempt <= maxAttempts; attempt++)
+    {
+        try
+        {
+            await db.Database.MigrateAsync();
+            return;
+        }
+        catch (SqlException ex) when (IsTransientDbStartup(ex) && attempt < maxAttempts)
+        {
+            logger.LogWarning(ex, "Banco ainda indisponivel (tentativa {Attempt}/{Max}). Aguardando...", attempt, maxAttempts);
+            await Task.Delay(TimeSpan.FromSeconds(3));
+        }
+    }
+
+    // Se chegou aqui, a ultima tentativa falhou e a excecao sera propagada.
+    await db.Database.MigrateAsync();
+}
+
+static bool IsTransientDbStartup(SqlException ex)
+{
+    // 4060: cannot open database requested
+    // 18456: login failed (db not ready)
+    // 53/233/258: conexao/timeout
+    // 1801: database already exists (race no bootstrap)
+    var transientNumbers = new HashSet<int> { 4060, 18456, 53, 233, 258, 1801 };
+    return transientNumbers.Contains(ex.Number);
+}
 
 public partial class Program { }
 

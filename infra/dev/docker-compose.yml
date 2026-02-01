@@ -1,0 +1,69 @@
+name: fastpix-bff-dev
+
+services:
+  db:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      ACCEPT_EULA: "Y"
+      SA_PASSWORD: ${SA_PASSWORD}
+    ports:
+      - "${SQL_PORT}:1433"
+    volumes:
+      - mssql-data:/var/opt/mssql
+
+  api:
+    build:
+      context: ../..
+      dockerfile: FastPixBff/Dockerfile
+    environment:
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT}
+      ASPNETCORE_URLS: http://+:8080
+      ConnectionStrings__DefaultConnection: "Server=db;Database=FastPixBff;User Id=sa;Password=${SA_PASSWORD};TrustServerCertificate=True"
+      Jwt__Secret: ${JWT_SECRET}
+      Jwt__Issuer: FastPixBff
+      Jwt__Audience: FastPixBff.Clients
+      Asaas__UseMock: ${ASAAS_USE_MOCK}
+      Asaas__BaseUrl: ${ASAAS_BASE_URL}
+      Asaas__AccessToken: ${ASAAS_ACCESS_TOKEN}
+      Asaas__WebhookToken: ${ASAAS_WEBHOOK_TOKEN}
+      Docs__Enabled: "true"
+      Docs__RoutePrefix: "docs"
+    depends_on:
+      - db
+    ports:
+      - "${APP_PORT}:8080"
+
+  docs:
+    build:
+      context: ../..
+      dockerfile: docs/Dockerfile
+    ports:
+      - "${DOCS_PORT}:8000"
+
+  newman:
+    build:
+      context: ../..
+      dockerfile: tests/newman/Dockerfile
+    environment:
+      BASE_URL: http://api:8080
+    depends_on:
+      - api
+    profiles: ["tests"]
+    command: ["npm", "run", "test:flow"]
+
+  specs:
+    build:
+      context: ../..
+      dockerfile: FastPixBff.Specs/Dockerfile
+    environment:
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT}
+      ConnectionStrings__DefaultConnection: "Server=db;Database=FastPixBff;User Id=sa;Password=${SA_PASSWORD};TrustServerCertificate=True"
+      Jwt__Secret: ${JWT_SECRET}
+      Asaas__UseMock: "true"
+      Asaas__BaseUrl: ${ASAAS_BASE_URL}
+    depends_on:
+      - db
+    profiles: ["tests"]
+
+volumes:
+  mssql-data:

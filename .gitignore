@@ -17,6 +17,8 @@ obj/
 *.log
 *.tmp
 *.temp
+site/
+.mkdocs/
 
 # OS files
 Thumbs.db
@@ -26,3 +28,6 @@ Desktop.ini
 node_modules/
 npm-debug.log*
 yarn-error.log*
+
+# Infra env files
+infra/**/.env

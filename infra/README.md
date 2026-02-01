@@ -1,0 +1,45 @@
+# Infra - FastPix BFF
+
+## Dev
+
+```bash
+cd infra/dev
+docker compose up --build
+```
+
+API: http://localhost:${APP_PORT}
+Docs: http://localhost:${DOCS_PORT}
+
+### Hot reload no container (dev)
+
+O compose do dev usa override com `dotnet watch` e volume do codigo.
+
+```bash
+cd infra/dev
+docker compose up --build
+```
+
+Se estiver no Windows, o watcher funciona melhor com polling:
+
+```
+DOTNET_USE_POLLING_FILE_WATCHER=1
+```
+
+Para rodar testes em containers:
+```bash
+docker compose --profile tests up --build --abort-on-container-exit
+```
+
+## Canary
+
+```bash
+cd infra/canary
+docker compose up --build
+```
+
+API: http://localhost:${APP_PORT}
+Docs: http://localhost:${DOCS_PORT}
+
+## Variaveis
+
+Edite os arquivos `.env` em cada ambiente para ajustar tokens e segredos.

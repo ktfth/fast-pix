@@ -209,6 +209,15 @@ export default function () {
 }
 ```
 
+### Teste profundo (alta demanda)
+
+Script: `tests/load/high-load.js`
+
+Execucao via PowerShell:
+```powershell
+.\scripts\run-load-test.ps1 -BaseUrl "http://localhost:5177" -Vus 200 -RampSeconds 180 -HoldSeconds 180 -SpikeVus 400 -SpikeSeconds 60
+```
+
 ### Executar
 ```bash
 k6 run tests/load/smoke.js
