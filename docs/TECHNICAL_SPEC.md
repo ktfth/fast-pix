@@ -24,6 +24,7 @@ Clientes -> FastPix BFF -> Asaas API
 - **API HTTP:** Minimal APIs no `Program.cs`.
 - **Persistencia:** SQL Server via Entity Framework Core.
 - **Integracao Asaas:** HttpClient com resiliencia e mock opcional.
+- **Integracao Open Finance (Belvo):** HttpClient com autenticacao Basic e mock opcional.
 - **Autenticacao:** JWT com politicas por escopo (`charges:read`, `charges:write`).
 - **Rate limiting:** limitadores separados para API e webhook.
 
@@ -34,7 +35,8 @@ Clientes -> FastPix BFF -> Asaas API
 3. **Consulta:** `GET /api/charges/{id}` retorna status e dados da cobranca.
 4. **Historico:** `GET /api/charges/list` lista cobrancas com paginacao e filtros.
 5. **Dashboard:** `GET /api/charges/stats` entrega metricas agregadas.
-6. **Webhook:** `POST /webhooks/asaas` recebe eventos e atualiza status local.
+6. **Open Finance:** `POST /api/open-finance/validate-capacity` valida capacidade financeira via Belvo.
+7. **Webhook:** `POST /webhooks/asaas` recebe eventos e atualiza status local.
 
 ## Dados e entidades (alto nivel)
 
@@ -69,6 +71,7 @@ Configuracoes principais em `appsettings.json` e variaveis de ambiente:
 - `ConnectionStrings__DefaultConnection`
 - `Jwt__Secret`, `Jwt__Issuer`, `Jwt__Audience`
 - `Asaas__BaseUrl`, `Asaas__AccessToken`, `Asaas__WebhookToken`
+- `Belvo__BaseUrl`, `Belvo__SecretId`, `Belvo__SecretPassword`, `Belvo__UseMock`
 - `RateLimiting__PermitLimit`, `RateLimiting__WebhookPermitLimit`
 
 ## Evolucao do projeto

@@ -49,3 +49,7 @@ Edite os arquivos `.env` em cada ambiente para ajustar tokens, segredos e portas
 - `APP_PORT`: porta da API BFF
 - `DOCS_PORT`: porta da documentacao
 - `WEB_PORT`: porta da interface Nuxt
+- `BELVO_USE_MOCK`: true para mock Open Finance
+- `BELVO_BASE_URL`: base URL da Belvo
+- `BELVO_SECRET_ID`: credencial da Belvo
+- `BELVO_SECRET_PASSWORD`: credencial da Belvo

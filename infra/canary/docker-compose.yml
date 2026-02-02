@@ -26,6 +26,10 @@ services:
       Asaas__BaseUrl: ${ASAAS_BASE_URL}
       Asaas__AccessToken: ${ASAAS_ACCESS_TOKEN}
       Asaas__WebhookToken: ${ASAAS_WEBHOOK_TOKEN}
+      Belvo__UseMock: ${BELVO_USE_MOCK}
+      Belvo__BaseUrl: ${BELVO_BASE_URL}
+      Belvo__SecretId: ${BELVO_SECRET_ID}
+      Belvo__SecretPassword: ${BELVO_SECRET_PASSWORD}
       Docs__Enabled: "true"
       Docs__RoutePrefix: "docs"
     depends_on:

@@ -260,6 +260,56 @@ Retorna estatísticas agregadas para o dashboard.
 
 ---
 
+### Open Finance (Belvo)
+
+#### POST /api/open-finance/validate-capacity
+Valida se a pessoa consultada possui capacidade financeira para o valor declarado.
+
+**Request Body:**
+```json
+{
+  "documentId": "12345678901",
+  "claimedAmount": 25000.00,
+  "currency": "BRL",
+  "linkId": "link_abc123",
+  "fromDate": "2024-12-01",
+  "toDate": "2024-12-31",
+  "reference": "proposta-0001"
+}
+```
+
+| Campo | Tipo | Obrigatório | Descrição |
+|-------|------|-------------|-----------|
+| documentId | string | Sim | CPF/CNPJ consultado |
+| claimedAmount | decimal | Sim | Valor declarado pelo solicitante |
+| currency | string | Não | Moeda (default: BRL) |
+| linkId | string | Condicional | ID do link Belvo (obrigatório quando `Belvo:UseMock=false`) |
+| fromDate | string | Não | Data inicial (YYYY-MM-DD) |
+| toDate | string | Não | Data final (YYYY-MM-DD) |
+| reference | string | Não | Referência externa para auditoria |
+
+**Response 200:**
+```json
+{
+  "decision": "APPROVED",
+  "isSufficient": true,
+  "claimedAmount": 25000.00,
+  "availableAmount": 42000.50,
+  "currency": "BRL",
+  "rationale": "Saldo agregado suficiente para o valor declarado.",
+  "source": "belvo",
+  "checkedAt": "2026-02-02T19:59:37.000Z",
+  "linkId": "link_abc123"
+}
+```
+
+**Response 400:** Parâmetros inválidos (ex: `documentId` vazio, `claimedAmount` <= 0).
+**Response 401:** Token inválido ou ausente.
+
+**Observação:** quando `Belvo:UseMock=true`, o resultado é determinístico e não consulta a API real.
+
+---
+
 ### Webhook
 
 #### POST /webhooks/asaas

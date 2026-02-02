@@ -59,6 +59,26 @@ public sealed record AsaasWebhookPayment(
     [property: JsonPropertyName("id")] string Id,
     [property: JsonPropertyName("status")] string Status);
 
+public sealed record OpenFinanceCapacityRequest(
+    string DocumentId,
+    decimal ClaimedAmount,
+    string? Currency = "BRL",
+    string? LinkId = null,
+    DateOnly? FromDate = null,
+    DateOnly? ToDate = null,
+    string? Reference = null);
+
+public sealed record OpenFinanceCapacityResponse(
+    string Decision,
+    bool IsSufficient,
+    decimal ClaimedAmount,
+    decimal AvailableAmount,
+    string Currency,
+    string Rationale,
+    string Source,
+    DateTime CheckedAt,
+    string? LinkId = null);
+
 // JSON Source Generator para evitar reflection em runtime
 [JsonSerializable(typeof(PixChargeRequest))]
 [JsonSerializable(typeof(PixChargeResponse))]
@@ -68,5 +88,7 @@ public sealed record AsaasWebhookPayment(
 [JsonSerializable(typeof(AsaasPaymentResponse))]
 [JsonSerializable(typeof(AsaasPixQrCodeResponse))]
 [JsonSerializable(typeof(AsaasWebhookEvent))]
+[JsonSerializable(typeof(OpenFinanceCapacityRequest))]
+[JsonSerializable(typeof(OpenFinanceCapacityResponse))]
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
 public partial class AppJsonContext : JsonSerializerContext { }

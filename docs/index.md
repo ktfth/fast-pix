@@ -42,3 +42,4 @@ URLs:
 - **Testes:** como executar SpecFlow, Postman/Newman e k6.
 - **Especificacao Tecnica:** arquitetura e decisoes de projeto.
 - **Rastreabilidade:** matriz e artefatos para auditoria ponta-a-ponta.
+- **Open Finance:** validacao de capacidade financeira via Belvo.

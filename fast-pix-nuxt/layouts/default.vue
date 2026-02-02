@@ -51,6 +51,11 @@ const menuItems = ref([
     icon: 'pi pi-list',
     command: () => router.push('/charges'),
   },
+  {
+    label: 'Open Finance',
+    icon: 'pi pi-briefcase',
+    command: () => router.push('/open-finance/validate'),
+  },
 ])
 
 const handleLogout = () => {

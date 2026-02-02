@@ -6,6 +6,8 @@ import type {
   ChargeDetailsResponse,
   DashboardStats,
   DashboardStatsApi,
+  OpenFinanceCapacityRequest,
+  OpenFinanceCapacityResponse,
 } from '~/types/api'
 
 export const useFastPixApi = () => {
@@ -100,10 +102,20 @@ export const useFastPixApi = () => {
     }
   }
 
+  const validateOpenFinanceCapacity = async (
+    request: OpenFinanceCapacityRequest
+  ): Promise<OpenFinanceCapacityResponse> => {
+    return apiCall<OpenFinanceCapacityResponse>('/api/open-finance/validate-capacity', {
+      method: 'POST',
+      body: request,
+    })
+  }
+
   return {
     createCharge,
     listCharges,
     getCharge,
     getStats,
+    validateOpenFinanceCapacity,
   }
 }

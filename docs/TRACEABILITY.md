@@ -20,6 +20,7 @@ Preencha/atualize esta tabela sempre que houver mudancas relevantes.
 | Consultar cobranca | `GET /api/charges/{paymentId}` | SpecFlow: `FastPixBff.Specs/Features/`; Newman: `tests/newman/` | traceId quando presente; logs de consulta |
 | Historico de cobrancas | `GET /api/charges/list` | Newman: `tests/newman/` | traceId quando presente; logs de listagem |
 | Estatisticas do dashboard | `GET /api/charges/stats` | Newman: `tests/newman/` | traceId quando presente; logs de agregacao |
+| Open Finance - capacidade financeira | `POST /api/open-finance/validate-capacity` | Newman: `tests/newman/` | traceId quando presente; logs de consulta Belvo |
 | Webhook Asaas | `POST /webhooks/asaas` | SpecFlow: `FastPixBff.Specs/Features/`; Newman: `tests/newman/` | traceId quando presente; logs de eventos |
 | Health checks | `/health/live`, `/health/ready`, `/health` | Newman: `tests/newman/` | logs de health; metricas de disponibilidade |
 

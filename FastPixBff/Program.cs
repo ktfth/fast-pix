@@ -140,6 +140,7 @@ builder.Services.AddScoped<IChargeService, ChargeService>();
 
 // Health checks
 var asaasBaseUrl = builder.Configuration["Asaas:BaseUrl"] ?? "https://api-sandbox.asaas.com/v3/";
+var belvoBaseUrl = builder.Configuration["Belvo:BaseUrl"] ?? "https://api.belvo.com";
 builder.Services.AddHealthChecks()
     .AddSqlServer(
         builder.Configuration.GetConnectionString("DefaultConnection")!,
@@ -151,6 +152,16 @@ builder.Services.AddHealthChecks()
         name: "asaas-api",
         failureStatus: HealthStatus.Degraded,
         tags: ["external", "asaas"]);
+
+if (!builder.Configuration.GetValue<bool>("Belvo:UseMock"))
+{
+    builder.Services.AddHealthChecks()
+        .AddUrlGroup(
+            new Uri(belvoBaseUrl),
+            name: "belvo-api",
+            failureStatus: HealthStatus.Degraded,
+            tags: ["external", "belvo"]);
+}
 
 // Serviço Asaas
 if (builder.Configuration.GetValue<bool>("Asaas:UseMock"))
@@ -166,6 +177,41 @@ else
         http.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
         http.DefaultRequestHeaders.Add("User-Agent", config["Asaas:UserAgent"] ?? "FastPixBff/1.0");
         http.DefaultRequestHeaders.Add("access_token", config["Asaas:AccessToken"]);
+        http.Timeout = TimeSpan.FromSeconds(30);
+    })
+    .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+    {
+        PooledConnectionLifetime = TimeSpan.FromMinutes(2),
+        MaxConnectionsPerServer = 50,
+        EnableMultipleHttp2Connections = true
+    })
+    .AddStandardResilienceHandler(o =>
+    {
+        o.Retry.MaxRetryAttempts = 3;
+        o.Retry.Delay = TimeSpan.FromMilliseconds(500);
+        o.CircuitBreaker.BreakDuration = TimeSpan.FromSeconds(30);
+        o.AttemptTimeout.Timeout = TimeSpan.FromSeconds(10);
+        o.TotalRequestTimeout.Timeout = TimeSpan.FromSeconds(30);
+    });
+}
+
+// Serviço Open Finance (Belvo)
+if (builder.Configuration.GetValue<bool>("Belvo:UseMock", true))
+{
+    builder.Services.AddSingleton<IOpenFinanceService, MockBelvoService>();
+}
+else
+{
+    builder.Services.AddHttpClient<IOpenFinanceService, BelvoService>((sp, http) =>
+    {
+        var config = sp.GetRequiredService<IConfiguration>();
+        var secretId = config["Belvo:SecretId"] ?? "";
+        var secretPassword = config["Belvo:SecretPassword"] ?? "";
+        var credentials = Convert.ToBase64String(Encoding.UTF8.GetBytes($"{secretId}:{secretPassword}"));
+
+        http.BaseAddress = new Uri(config["Belvo:BaseUrl"] ?? belvoBaseUrl);
+        http.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+        http.DefaultRequestHeaders.Add("Authorization", $"Basic {credentials}");
         http.Timeout = TimeSpan.FromSeconds(30);
     })
     .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
@@ -510,6 +556,39 @@ app.MapGet("/api/charges/stats", [Authorize(Policy = "charges:read")] async (
 .RequireRateLimiting("api")
 .WithName("GetChargeStats")
 .WithDescription("Retorna estatísticas de cobranças");
+
+// === OPEN FINANCE ===
+app.MapPost("/api/open-finance/validate-capacity", [Authorize(Policy = "charges:read")] async (
+    OpenFinanceCapacityRequest request,
+    IOpenFinanceService openFinance,
+    CancellationToken ct) =>
+{
+    var errors = new Dictionary<string, string[]>();
+
+    if (string.IsNullOrWhiteSpace(request.DocumentId))
+        errors["documentId"] = ["documentId e obrigatorio"];
+    if (request.ClaimedAmount <= 0)
+        errors["claimedAmount"] = ["claimedAmount deve ser maior que zero"];
+
+    if (errors.Count > 0)
+        return Results.ValidationProblem(errors);
+
+    try
+    {
+        var result = await openFinance.ValidateCapacityAsync(request, ct);
+        return Results.Ok(result);
+    }
+    catch (BelvoException ex)
+    {
+        return Results.Problem(
+            detail: ex.Message,
+            statusCode: (int)ex.StatusCode,
+            title: "Erro ao consultar Open Finance");
+    }
+})
+.RequireRateLimiting("api")
+.WithName("ValidateOpenFinanceCapacity")
+.WithDescription("Valida capacidade financeira via Open Finance (Belvo)");
 
 // === WEBHOOK ===
 app.MapPost("/webhooks/asaas", async (

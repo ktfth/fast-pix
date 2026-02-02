@@ -149,6 +149,14 @@ npm run test:ci
 | Token inválido | Header errado | 401 |
 | Sem token (config sem) | Sem header | 200 |
 
+### Open Finance (Belvo)
+
+| Cenário | Dados | Esperado |
+|---------|-------|----------|
+| Mock habilitado | documentId válido + claimedAmount | 200 + `decision` |
+| Sem documentId | documentId vazio | 400 + erro validação |
+| Valor inválido | claimedAmount <= 0 | 400 + erro validação |
+
 ---
 
 ## 4. Testes de Carga (Exemplo k6)

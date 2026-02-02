@@ -7,6 +7,7 @@
 3. Entregar o QR Code (Base64) ou o payload copia-e-cola para o pagador.
 4. Consultar status em `/api/charges/{paymentId}` ou receber eventos via webhook.
 5. Usar `/api/charges/list` e `/api/charges/stats` para dashboard e historico.
+6. (Opcional) Validar capacidade financeira via Open Finance em `/api/open-finance/validate-capacity`.
 
 ## Ambientes
 
@@ -46,6 +47,19 @@ curl "http://localhost:5180/api/charges/list?page=1&pageSize=20" \
 ```bash
 curl http://localhost:5180/api/charges/stats \
   -H "Authorization: Bearer SEU_TOKEN"
+```
+
+### Validar capacidade financeira (Open Finance)
+```bash
+curl -X POST http://localhost:5180/api/open-finance/validate-capacity \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer SEU_TOKEN" \
+  -d '{
+    "documentId": "12345678901",
+    "claimedAmount": 25000.00,
+    "currency": "BRL",
+    "linkId": "link_abc123"
+  }'
 ```
 
 ## Webhook (Asaas)

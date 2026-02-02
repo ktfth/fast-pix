@@ -12,6 +12,7 @@ status das cobrancas.
 - API: ASP.NET Core Minimal APIs
 - Persistencia: SQL Server via Entity Framework Core
 - Integracao externa: Asaas API (customers, payments, QR Code)
+- Integracao externa: Open Finance (Belvo) para validacao de capacidade financeira
 - Resiliencia: retries, timeout e circuit breaker no HttpClient
 - Observabilidade: logs estruturados e health checks
 
@@ -68,6 +69,10 @@ status das cobrancas.
   - autenticado (policy `charges:read`)
   - estatísticas agregadas para dashboard
 
+- `POST /api/open-finance/validate-capacity`:
+  - autenticado (policy `charges:read`)
+  - valida capacidade financeira via Belvo (mock opcional)
+
 - `POST /webhooks/asaas`:
   - publico (valida token do webhook se configurado)
   - atualiza status das cobrancas
@@ -121,6 +126,12 @@ status das cobrancas.
 - `Asaas:UserAgent`
 - `Asaas:WebhookToken`
 - `Asaas:UseMock`
+
+### Belvo
+- `Belvo:BaseUrl`
+- `Belvo:SecretId`
+- `Belvo:SecretPassword`
+- `Belvo:UseMock`
 
 ### Docs
 - `Docs:Enabled`

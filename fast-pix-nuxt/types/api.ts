@@ -101,6 +101,28 @@ export interface DashboardStatsApi {
   totalAmountReceived: number
 }
 
+export interface OpenFinanceCapacityRequest {
+  documentId: string
+  claimedAmount: number
+  currency?: string
+  linkId?: string | null
+  fromDate?: string | null
+  toDate?: string | null
+  reference?: string | null
+}
+
+export interface OpenFinanceCapacityResponse {
+  decision: string
+  isSufficient: boolean
+  claimedAmount: number
+  availableAmount: number
+  currency: string
+  rationale: string
+  source: string
+  checkedAt: string
+  linkId?: string | null
+}
+
 export interface ApiClient {
   id: string
   name: string

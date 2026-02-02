@@ -43,6 +43,7 @@ setx Auth__Clients__0__Scopes "charges:read,charges:write"
 - `GET /api/charges/{paymentId}`
 - `GET /api/charges/list`
 - `GET /api/charges/stats`
+- `POST /api/open-finance/validate-capacity`
 - `POST /webhooks/asaas`
 - `GET /health`
 - Swagger UI: `GET /docs`
@@ -81,6 +82,17 @@ No `/docs`, use o campo de token no topo (Bearer) para testar rotas autenticadas
 ## Especificacao tecnica
 
 Consulte `docs/TECHNICAL_SPEC.md`.
+
+## Open Finance (Belvo)
+
+Para usar o provedor real, configure:
+
+```
+setx Belvo__UseMock "false"
+setx Belvo__BaseUrl "https://api.belvo.com"
+setx Belvo__SecretId "SEU_SECRET_ID"
+setx Belvo__SecretPassword "SEU_SECRET_PASSWORD"
+```
 
 ## Benchmark e carga
 
