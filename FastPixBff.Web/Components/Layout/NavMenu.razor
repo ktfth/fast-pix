@@ -1,0 +1,13 @@
+@inject NavigationManager Navigation
+
+<FluentNavMenu Width="250" Style="height: 100%; background-color: var(--neutral-layer-2);">
+    <FluentNavLink Href="/" Match="NavLinkMatch.All" Icon="@(new Icons.Regular.Size20.Home())">
+        Dashboard
+    </FluentNavLink>
+    <FluentNavLink Href="/charges/create" Icon="@(new Icons.Regular.Size20.Add())">
+        Nova Cobranca
+    </FluentNavLink>
+    <FluentNavLink Href="/charges" Icon="@(new Icons.Regular.Size20.List())">
+        Historico
+    </FluentNavLink>
+</FluentNavMenu>

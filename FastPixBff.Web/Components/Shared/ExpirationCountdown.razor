@@ -1,0 +1,82 @@
+@implements IDisposable
+
+<div class="expiration-countdown" style="margin-top: 12px;">
+    @if (_isExpired)
+    {
+        <FluentBadge Appearance="Appearance.Neutral" Style="background-color: #F8D7DA; color: #721C24;">
+            <FluentIcon Value="@(new Icons.Regular.Size16.Warning())" Style="margin-right: 4px;" />
+            QR Code expirado
+        </FluentBadge>
+    }
+    else if (_timeRemaining.HasValue)
+    {
+        <FluentBadge Appearance="Appearance.Accent" Style="background-color: #D4EDDA; color: #155724;">
+            <FluentIcon Value="@(new Icons.Regular.Size16.Clock())" Style="margin-right: 4px;" />
+            Expira em: @FormatTimeRemaining(_timeRemaining.Value)
+        </FluentBadge>
+    }
+</div>
+
+@code {
+    private Timer? _timer;
+    private TimeSpan? _timeRemaining;
+    private bool _isExpired;
+    private DateTime? _expirationDateTime;
+
+    [Parameter] public string? ExpirationDate { get; set; }
+
+    protected override void OnParametersSet()
+    {
+        if (!string.IsNullOrEmpty(ExpirationDate) && DateTime.TryParse(ExpirationDate, out var expDate))
+        {
+            _expirationDateTime = expDate;
+            UpdateTimeRemaining();
+            StartTimer();
+        }
+    }
+
+    private void StartTimer()
+    {
+        _timer?.Dispose();
+        _timer = new Timer(_ =>
+        {
+            UpdateTimeRemaining();
+            InvokeAsync(StateHasChanged);
+        }, null, TimeSpan.Zero, TimeSpan.FromSeconds(1));
+    }
+
+    private void UpdateTimeRemaining()
+    {
+        if (_expirationDateTime.HasValue)
+        {
+            var remaining = _expirationDateTime.Value - DateTime.Now;
+            if (remaining <= TimeSpan.Zero)
+            {
+                _isExpired = true;
+                _timeRemaining = null;
+                _timer?.Dispose();
+            }
+            else
+            {
+                _isExpired = false;
+                _timeRemaining = remaining;
+            }
+        }
+    }
+
+    private static string FormatTimeRemaining(TimeSpan time)
+    {
+        if (time.TotalDays >= 1)
+            return $"{(int)time.TotalDays}d {time.Hours:D2}h {time.Minutes:D2}m";
+
+        if (time.TotalHours >= 1)
+            return $"{time.Hours:D2}h {time.Minutes:D2}m {time.Seconds:D2}s";
+
+        return $"{time.Minutes:D2}m {time.Seconds:D2}s";
+    }
+
+    public void Dispose()
+    {
+        _timer?.Dispose();
+    }
+}

@@ -1,0 +1,14 @@
+{
+  "name": "fast-pix-bff-e2e",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Playwright E2E tests for FastPixBff.Web",
+  "scripts": {
+    "test:e2e": "playwright test",
+    "test:e2e:ui": "playwright test --ui",
+    "test:e2e:report": "playwright show-report"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.50.0"
+  }
+}

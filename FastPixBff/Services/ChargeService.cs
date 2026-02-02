@@ -13,7 +13,16 @@ public interface IChargeService
     Task<Charge?> GetChargeByExternalReferenceAsync(string externalReference, CancellationToken ct = default);
     Task<IReadOnlyList<Charge>> GetChargesBySubscriberAsync(Guid subscriberId, int page = 1, int pageSize = 20, CancellationToken ct = default);
     Task UpdateChargeStatusAsync(string asaasPaymentId, ChargeStatus newStatus, string source, DateTime? paidAt = null, CancellationToken ct = default);
+    Task<(IReadOnlyList<Charge> Items, int TotalCount)> ListChargesAsync(int page = 1, int pageSize = 20, ChargeStatus? status = null, DateTime? fromDate = null, DateTime? toDate = null, CancellationToken ct = default);
+    Task<ChargeStats> GetStatsAsync(CancellationToken ct = default);
 }
+
+public sealed record ChargeStats(
+    int TotalToday,
+    int PendingCount,
+    int ReceivedCount,
+    decimal TotalAmountToday,
+    decimal TotalAmountReceived);
 
 public sealed class ChargeService : IChargeService
 {
@@ -245,6 +254,67 @@ public sealed class ChargeService : IChargeService
         _logger.LogInformation("Subscriber criado. Id: {Id}", subscriber.Id);
 
         return (subscriber, true);
+    }
+
+    public async Task<(IReadOnlyList<Charge> Items, int TotalCount)> ListChargesAsync(
+        int page = 1,
+        int pageSize = 20,
+        ChargeStatus? status = null,
+        DateTime? fromDate = null,
+        DateTime? toDate = null,
+        CancellationToken ct = default)
+    {
+        var query = _db.Charges
+            .Include(c => c.Subscriber)
+            .AsNoTracking()
+            .AsQueryable();
+
+        if (status.HasValue)
+            query = query.Where(c => c.Status == status.Value);
+
+        if (fromDate.HasValue)
+            query = query.Where(c => c.CreatedAt >= fromDate.Value);
+
+        if (toDate.HasValue)
+            query = query.Where(c => c.CreatedAt <= toDate.Value.AddDays(1));
+
+        var totalCount = await query.CountAsync(ct);
+
+        var items = await query
+            .OrderByDescending(c => c.CreatedAt)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync(ct);
+
+        return (items, totalCount);
+    }
+
+    public async Task<ChargeStats> GetStatsAsync(CancellationToken ct = default)
+    {
+        var today = DateTime.UtcNow.Date;
+        var tomorrow = today.AddDays(1);
+
+        var todayCharges = await _db.Charges
+            .AsNoTracking()
+            .Where(c => c.CreatedAt >= today && c.CreatedAt < tomorrow)
+            .ToListAsync(ct);
+
+        var totalToday = todayCharges.Count;
+        var totalAmountToday = todayCharges.Sum(c => c.Amount);
+
+        var pendingCount = await _db.Charges
+            .AsNoTracking()
+            .CountAsync(c => c.Status == ChargeStatus.Pending, ct);
+
+        var receivedQuery = await _db.Charges
+            .AsNoTracking()
+            .Where(c => c.Status == ChargeStatus.Received || c.Status == ChargeStatus.Confirmed)
+            .ToListAsync(ct);
+
+        var receivedCount = receivedQuery.Count;
+        var totalAmountReceived = receivedQuery.Sum(c => c.Amount);
+
+        return new ChargeStats(totalToday, pendingCount, receivedCount, totalAmountToday, totalAmountReceived);
     }
 
     private static DateTime? ParseExpirationDate(string? expirationDate)

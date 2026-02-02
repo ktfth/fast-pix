@@ -1,0 +1,19 @@
+@page "/not-found"
+@layout MainLayout
+
+<PageTitle>Pagina nao encontrada - FastPix Admin</PageTitle>
+
+<FluentStack Orientation="Orientation.Vertical" HorizontalAlignment="HorizontalAlignment.Center" Style="padding: 48px;">
+    <FluentIcon Value="@(new Icons.Regular.Size48.Question())" Color="Color.Neutral" />
+    <FluentLabel Typo="Typography.H3" Style="margin-top: 16px;">Pagina nao encontrada</FluentLabel>
+    <FluentLabel Typo="Typography.Body" Style="color: var(--neutral-foreground-hint);">
+        Desculpe, a pagina que voce esta procurando nao existe.
+    </FluentLabel>
+    <FluentButton Appearance="Appearance.Accent" OnClick="@(() => Navigation.NavigateTo("/"))" Style="margin-top: 24px;">
+        Voltar ao Dashboard
+    </FluentButton>
+</FluentStack>
+
+@code {
+    [Inject] private NavigationManager Navigation { get; set; } = default!;
+}

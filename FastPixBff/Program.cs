@@ -430,6 +430,70 @@ app.MapGet("/api/charges", [Authorize(Policy = "charges:read")] async (
 .WithName("GetChargeByReference")
 .WithDescription("Consulta cobrança por referência externa");
 
+app.MapGet("/api/charges/list", [Authorize(Policy = "charges:read")] async (
+    int page,
+    int pageSize,
+    string? status,
+    DateTime? fromDate,
+    DateTime? toDate,
+    IChargeService chargeService,
+    CancellationToken ct) =>
+{
+    ChargeStatus? statusFilter = null;
+    if (!string.IsNullOrEmpty(status) && Enum.TryParse<ChargeStatus>(status, true, out var parsed))
+    {
+        statusFilter = parsed;
+    }
+
+    var (items, totalCount) = await chargeService.ListChargesAsync(
+        page > 0 ? page : 1,
+        pageSize > 0 && pageSize <= 100 ? pageSize : 20,
+        statusFilter,
+        fromDate,
+        toDate,
+        ct);
+
+    return Results.Ok(new
+    {
+        items = items.Select(c => new
+        {
+            id = c.AsaasPaymentId ?? c.Id.ToString(),
+            asaasPaymentId = c.AsaasPaymentId,
+            status = c.Status.ToString().ToUpperInvariant(),
+            amount = c.Amount,
+            dueDate = c.DueDate.ToString("yyyy-MM-dd"),
+            paidAt = c.PaidAt?.ToString("o"),
+            createdAt = c.CreatedAt.ToString("o"),
+            subscriberName = c.Subscriber.Name
+        }),
+        totalCount,
+        page = page > 0 ? page : 1,
+        pageSize = pageSize > 0 && pageSize <= 100 ? pageSize : 20
+    });
+})
+.RequireRateLimiting("api")
+.WithName("ListCharges")
+.WithDescription("Lista cobranças com paginação e filtros");
+
+app.MapGet("/api/charges/stats", [Authorize(Policy = "charges:read")] async (
+    IChargeService chargeService,
+    CancellationToken ct) =>
+{
+    var stats = await chargeService.GetStatsAsync(ct);
+
+    return Results.Ok(new
+    {
+        totalToday = stats.TotalToday,
+        pendingCount = stats.PendingCount,
+        receivedCount = stats.ReceivedCount,
+        totalAmountToday = stats.TotalAmountToday,
+        totalAmountReceived = stats.TotalAmountReceived
+    });
+})
+.RequireRateLimiting("api")
+.WithName("GetChargeStats")
+.WithDescription("Retorna estatísticas de cobranças");
+
 // === WEBHOOK ===
 app.MapPost("/webhooks/asaas", async (
     HttpRequest http,

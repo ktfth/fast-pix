@@ -1,0 +1,47 @@
+<FluentBadge Appearance="@GetAppearance()" Style="@GetStyle()">
+    @GetDisplayText()
+</FluentBadge>
+
+@code {
+    [Parameter] public string Status { get; set; } = string.Empty;
+
+    private Appearance GetAppearance()
+    {
+        return Status.ToUpperInvariant() switch
+        {
+            "PENDING" => Appearance.Neutral,
+            "RECEIVED" or "CONFIRMED" => Appearance.Accent,
+            "OVERDUE" => Appearance.Neutral,
+            "REFUNDED" => Appearance.Neutral,
+            "CANCELED" => Appearance.Neutral,
+            _ => Appearance.Neutral
+        };
+    }
+
+    private string GetStyle()
+    {
+        return Status.ToUpperInvariant() switch
+        {
+            "PENDING" => "background-color: #FFF3CD; color: #856404;",
+            "RECEIVED" or "CONFIRMED" => "background-color: #D4EDDA; color: #155724;",
+            "OVERDUE" => "background-color: #F8D7DA; color: #721C24;",
+            "REFUNDED" => "background-color: #D1ECF1; color: #0C5460;",
+            "CANCELED" => "background-color: #E2E3E5; color: #383D41;",
+            _ => ""
+        };
+    }
+
+    private string GetDisplayText()
+    {
+        return Status.ToUpperInvariant() switch
+        {
+            "PENDING" => "Pendente",
+            "RECEIVED" => "Recebido",
+            "CONFIRMED" => "Confirmado",
+            "OVERDUE" => "Vencido",
+            "REFUNDED" => "Reembolsado",
+            "CANCELED" => "Cancelado",
+            _ => Status
+        };
+    }
+}

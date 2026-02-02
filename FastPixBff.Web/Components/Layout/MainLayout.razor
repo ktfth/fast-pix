@@ -1,0 +1,51 @@
+@inherits LayoutComponentBase
+@inject AuthService AuthService
+@inject NavigationManager Navigation
+
+<FluentLayout>
+    <FluentHeader Style="background-color: var(--neutral-layer-4);">
+        <FluentStack Orientation="Orientation.Horizontal" VerticalAlignment="VerticalAlignment.Center" Style="width: 100%;">
+            <FluentIcon Value="@(new Icons.Regular.Size24.PaymentWireless())" Color="Color.Accent" />
+            <FluentLabel Typo="Typography.H4" Style="margin-left: 8px;">FastPix Admin</FluentLabel>
+            <FluentSpacer />
+            <AuthorizeView>
+                <Authorized>
+                    <FluentLabel Style="margin-right: 16px;">@context.User.Identity?.Name</FluentLabel>
+                    <FluentButton Appearance="Appearance.Stealth" OnClick="@LogoutAsync" IconStart="@(new Icons.Regular.Size20.SignOut())">
+                        Sair
+                    </FluentButton>
+                </Authorized>
+            </AuthorizeView>
+        </FluentStack>
+    </FluentHeader>
+
+    <FluentStack Orientation="Orientation.Horizontal" Style="height: calc(100vh - 50px);">
+        <AuthorizeView>
+            <Authorized>
+                <NavMenu />
+            </Authorized>
+        </AuthorizeView>
+
+        <FluentBodyContent Style="padding: 24px; overflow-y: auto; flex: 1;">
+            @Body
+        </FluentBodyContent>
+    </FluentStack>
+
+    <FluentToastProvider />
+    <FluentDialogProvider />
+    <FluentMessageBarProvider />
+</FluentLayout>
+
+<div id="blazor-error-ui" data-nosnippet>
+    Ocorreu um erro.
+    <a href="." class="reload">Recarregar</a>
+    <span class="dismiss">X</span>
+</div>
+
+@code {
+    private async Task LogoutAsync()
+    {
+        await AuthService.LogoutAsync();
+        Navigation.NavigateTo("/login", forceLoad: true);
+    }
+}
