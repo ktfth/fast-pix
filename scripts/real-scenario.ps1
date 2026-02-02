@@ -1,0 +1,1 @@
+.\scripts\run-load-test.ps1 -BaseUrl "http://localhost:5180" -Vus 200 -RampSeconds 180 -HoldSeconds 180 -SpikeVus 400 -SpikeSeconds 60 -ClientId "dev-client" -ClientSecret "dev-client-secret"

@@ -32,13 +32,11 @@ public sealed class ChargeService : IChargeService
     {
         var now = DateTime.UtcNow;
 
-        // 1. Buscar ou criar subscriber
-        var subscriber = await GetOrCreateSubscriberAsync(request, ipAddress, ct);
-
-        // 2. Verificar idempotência por externalReference
+        // 1. Verificar idempotência primeiro (antes de qualquer operação pesada)
         if (!string.IsNullOrEmpty(request.ExternalReference))
         {
             var existing = await _db.Charges
+                .AsNoTracking()
                 .FirstOrDefaultAsync(c => c.ExternalReference == request.ExternalReference, ct);
 
             if (existing != null)
@@ -48,7 +46,10 @@ public sealed class ChargeService : IChargeService
             }
         }
 
-        // 3. Criar cobrança no Asaas
+        // 2. Buscar ou criar subscriber (sem SaveChanges ainda)
+        var (subscriber, isNew) = await GetOrCreateSubscriberNoDeferredAsync(request, ipAddress, ct);
+
+        // 3. Criar cobrança no Asaas (operações paralelas quando possível)
         var asaasCustomer = await _asaas.CreateCustomerAsync(
             new AsaasCustomerRequest(request.Name, request.CpfCnpj, request.Email, request.MobilePhone), ct);
 
@@ -72,7 +73,7 @@ public sealed class ChargeService : IChargeService
 
         var qrCode = await _asaas.GetPixQrCodeAsync(asaasPayment.Id, ct);
 
-        // 4. Persistir cobrança localmente
+        // 4. Persistir tudo em uma única transação
         var charge = new Charge
         {
             Id = Guid.NewGuid(),
@@ -93,6 +94,8 @@ public sealed class ChargeService : IChargeService
         };
 
         _db.Charges.Add(charge);
+
+        // Salvar tudo de uma vez (subscriber novo + charge)
         await _db.SaveChangesAsync(ct);
 
         _logger.LogInformation(
@@ -183,7 +186,7 @@ public sealed class ChargeService : IChargeService
             charge.Id, oldStatus, newStatus, source);
     }
 
-    private async Task<Subscriber> GetOrCreateSubscriberAsync(PixChargeRequest request, string? ipAddress, CancellationToken ct)
+    private async Task<(Subscriber subscriber, bool isNew)> GetOrCreateSubscriberNoDeferredAsync(PixChargeRequest request, string? ipAddress, CancellationToken ct)
     {
         var cpfCnpjHash = Subscriber.HashCpfCnpj(request.CpfCnpj);
         var now = DateTime.UtcNow;
@@ -219,10 +222,10 @@ public sealed class ChargeService : IChargeService
                 subscriber.UpdatedAt = now;
             }
 
-            return subscriber;
+            return (subscriber, false);
         }
 
-        // Criar novo subscriber
+        // Criar novo subscriber (sem SaveChanges - será salvo junto com a charge)
         subscriber = new Subscriber
         {
             Id = Guid.NewGuid(),
@@ -233,16 +236,15 @@ public sealed class ChargeService : IChargeService
             MobilePhone = request.MobilePhone,
             CreatedAt = now,
             UpdatedAt = now,
-            ConsentedAt = now, // Ao usar a API, assume-se consentimento
+            ConsentedAt = now,
             ConsentIpAddress = ipAddress
         };
 
         _db.Subscribers.Add(subscriber);
-        await _db.SaveChangesAsync(ct);
 
         _logger.LogInformation("Subscriber criado. Id: {Id}", subscriber.Id);
 
-        return subscriber;
+        return (subscriber, true);
     }
 
     private static DateTime? ParseExpirationDate(string? expirationDate)

@@ -21,7 +21,20 @@ using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 
+// ===== THREAD POOL PARA ALTA CONCORRÊNCIA =====
+ThreadPool.SetMinThreads(200, 200);
+
 var builder = WebApplication.CreateBuilder(args);
+
+// ===== KESTREL PERFORMANCE =====
+builder.WebHost.ConfigureKestrel(k =>
+{
+    k.Limits.MaxConcurrentConnections = builder.Configuration.GetValue("Kestrel:MaxConcurrentConnections", 1000);
+    k.Limits.MaxConcurrentUpgradedConnections = builder.Configuration.GetValue("Kestrel:MaxConcurrentUpgradedConnections", 1000);
+    k.Limits.MaxRequestBodySize = 10 * 1024 * 1024; // 10MB
+    k.Limits.KeepAliveTimeout = TimeSpan.FromSeconds(120);
+    k.Limits.RequestHeadersTimeout = TimeSpan.FromSeconds(30);
+});
 
 // ===== JWT AUTHENTICATION =====
 var jwtSettings = builder.Configuration.GetSection(JwtSettings.SectionName).Get<JwtSettings>()
@@ -74,17 +87,19 @@ builder.Services.Configure<BrotliCompressionProviderOptions>(o => o.Level = Comp
 builder.Services.AddRateLimiter(o =>
 {
     o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-    o.AddFixedWindowLimiter("api", opt =>
+    o.AddSlidingWindowLimiter("api", opt =>
     {
-        opt.PermitLimit = builder.Configuration.GetValue("RateLimiting:PermitLimit", 100);
-        opt.Window = TimeSpan.FromMinutes(1);
-        opt.QueueLimit = 10;
+        opt.PermitLimit = builder.Configuration.GetValue("RateLimiting:PermitLimit", 1000);
+        opt.Window = TimeSpan.FromSeconds(10);
+        opt.SegmentsPerWindow = 5;
+        opt.QueueLimit = builder.Configuration.GetValue("RateLimiting:QueueLimit", 100);
         opt.QueueProcessingOrder = QueueProcessingOrder.OldestFirst;
     });
-    o.AddFixedWindowLimiter("webhook", opt =>
+    o.AddSlidingWindowLimiter("webhook", opt =>
     {
         opt.PermitLimit = builder.Configuration.GetValue("RateLimiting:WebhookPermitLimit", 500);
-        opt.Window = TimeSpan.FromMinutes(1);
+        opt.Window = TimeSpan.FromSeconds(10);
+        opt.SegmentsPerWindow = 5;
     });
 });
 
@@ -92,17 +107,17 @@ builder.Services.AddRateLimiter(o =>
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
-// Database com retry
-builder.Services.AddDbContext<FastPixDbContext>(o =>
+// Database com retry e pooling
+builder.Services.AddDbContextPool<FastPixDbContext>(o =>
 {
     o.UseSqlServer(
         builder.Configuration.GetConnectionString("DefaultConnection"),
         sql =>
         {
             sql.EnableRetryOnFailure(maxRetryCount: 3, maxRetryDelay: TimeSpan.FromSeconds(5), errorNumbersToAdd: null);
-            sql.CommandTimeout(30);
+            sql.CommandTimeout(15);
         });
-});
+}, poolSize: 256);
 
 // Serviços
 builder.Services.AddScoped<IChargeService, ChargeService>();
@@ -246,9 +261,12 @@ app.MapHealthChecks("/health", new HealthCheckOptions
             })
         });
     }
-});
+}).AllowAnonymous();
 
-app.MapGet("/health/live", () => Results.Ok(new { status = "ok" })).ExcludeFromDescription();
+app.MapGet("/health/live", () => Results.Ok(new { status = "ok" }))
+    .AllowAnonymous()
+    .ExcludeFromDescription()
+    .DisableRateLimiting();
 
 // Root
 app.MapGet("/", () => Results.Ok(new { name = "FastPix" }))
@@ -266,7 +284,9 @@ app.MapGet("/health/ready", async (FastPixDbContext db, CancellationToken ct) =>
     {
         return Results.StatusCode(503);
     }
-}).ExcludeFromDescription();
+})
+.AllowAnonymous()
+.ExcludeFromDescription();
 
 // === AUTH ===
 app.MapPost("/auth/token", async (
