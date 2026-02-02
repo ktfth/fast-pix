@@ -9,6 +9,7 @@ docker compose up --build
 
 API: http://localhost:${APP_PORT}
 Docs: http://localhost:${DOCS_PORT}
+Web (Nuxt): http://localhost:${WEB_PORT}
 
 ### Hot reload no container (dev)
 
@@ -39,7 +40,12 @@ docker compose up --build
 
 API: http://localhost:${APP_PORT}
 Docs: http://localhost:${DOCS_PORT}
+Web (Nuxt): http://localhost:${WEB_PORT}
 
 ## Variaveis
 
-Edite os arquivos `.env` em cada ambiente para ajustar tokens e segredos.
+Edite os arquivos `.env` em cada ambiente para ajustar tokens, segredos e portas:
+
+- `APP_PORT`: porta da API BFF
+- `DOCS_PORT`: porta da documentacao
+- `WEB_PORT`: porta da interface Nuxt

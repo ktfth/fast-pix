@@ -180,7 +180,8 @@ export const options = {
   },
 };
 
-const BASE_URL = __ENV.BASE_URL || 'http://localhost:5177';
+const BASE_URL = __ENV.BASE_URL || 'http://localhost:5180';
+const ACCESS_TOKEN = __ENV.ACCESS_TOKEN || 'SEU_TOKEN';
 
 export default function () {
   // Health check
@@ -197,7 +198,10 @@ export default function () {
   });
 
   const chargeRes = http.post(`${BASE_URL}/api/charges/pix`, payload, {
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${ACCESS_TOKEN}`,
+    },
   });
 
   check(chargeRes, {
@@ -215,7 +219,7 @@ Script: `tests/load/high-load.js`
 
 Execucao via PowerShell:
 ```powershell
-.\scripts\run-load-test.ps1 -BaseUrl "http://localhost:5177" -Vus 200 -RampSeconds 180 -HoldSeconds 180 -SpikeVus 400 -SpikeSeconds 60
+.\scripts\run-load-test.ps1 -BaseUrl "http://localhost:5180" -Vus 200 -RampSeconds 180 -HoldSeconds 180 -SpikeVus 400 -SpikeSeconds 60 -AccessToken "SEU_TOKEN"
 ```
 
 ### Executar
@@ -326,7 +330,7 @@ npm install -g newman
 ### Erro: Conexão recusada
 ```bash
 # Verificar se a API está rodando
-curl http://localhost:5177/health/live
+curl http://localhost:5180/health/live
 ```
 
 ### Erro: Testes falhando por timeout

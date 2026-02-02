@@ -1,5 +1,5 @@
 param(
-    [string]$BaseUrl = "http://localhost:5177",
+    [string]$BaseUrl = "http://localhost:5180",
     [int]$Vus = 5,
     [string]$Duration = "30s",
     [string]$ClientId = "dev-client",

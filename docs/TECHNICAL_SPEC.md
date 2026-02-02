@@ -32,7 +32,9 @@ Clientes -> FastPix BFF -> Asaas API
 1. **Autenticacao:** cliente gera token JWT em `POST /auth/token`.
 2. **Criacao de cobranca:** `POST /api/charges/pix` cria cobranca e retorna QR Code/payload.
 3. **Consulta:** `GET /api/charges/{id}` retorna status e dados da cobranca.
-4. **Webhook:** `POST /webhooks/asaas` recebe eventos e atualiza status local.
+4. **Historico:** `GET /api/charges/list` lista cobrancas com paginacao e filtros.
+5. **Dashboard:** `GET /api/charges/stats` entrega metricas agregadas.
+6. **Webhook:** `POST /webhooks/asaas` recebe eventos e atualiza status local.
 
 ## Dados e entidades (alto nivel)
 

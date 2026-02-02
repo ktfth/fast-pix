@@ -4,7 +4,7 @@ Este documento descreve um benchmark simples e um teste de carga com k6.
 
 ## Pre-requisitos
 
-- API rodando em `http://localhost:5177`
+- API rodando em `http://localhost:5180`
 - k6 instalado (https://k6.io)
 - Credenciais validas:
   - `clientId`
@@ -17,13 +17,13 @@ Objetivo: medir latencia e throughput do endpoint `/`.
 Exemplo com k6 (1 usuario, 1 minuto):
 
 ```
-k6 run -e BASE_URL=http://localhost:5177 -e CLIENT_ID=dev-client -e CLIENT_SECRET=dev-client-secret tests/load/fastpix.k6.js
+k6 run -e BASE_URL=http://localhost:5180 -e CLIENT_ID=dev-client -e CLIENT_SECRET=dev-client-secret tests/load/fastpix.k6.js
 ```
 
 Se o endpoint de autenticacao exigir token, passe um token valido:
 
 ```
-k6 run -e BASE_URL=http://localhost:5177 -e ACCESS_TOKEN=SEU_TOKEN tests/load/fastpix.k6.js
+k6 run -e BASE_URL=http://localhost:5180 -e ACCESS_TOKEN=SEU_TOKEN tests/load/fastpix.k6.js
 ```
 
 ## Teste de carga
@@ -37,7 +37,7 @@ Parametros:
 Exemplo:
 
 ```
-k6 run -e BASE_URL=http://localhost:5177 -e CLIENT_ID=dev-client -e CLIENT_SECRET=dev-client-secret -e VUS=20 -e DURATION=2m tests/load/fastpix.k6.js
+k6 run -e BASE_URL=http://localhost:5180 -e CLIENT_ID=dev-client -e CLIENT_SECRET=dev-client-secret -e VUS=20 -e DURATION=2m tests/load/fastpix.k6.js
 ```
 
 ## Benchmark automatizado (CPU/Mem/Disco/Rede)
@@ -45,13 +45,13 @@ k6 run -e BASE_URL=http://localhost:5177 -e CLIENT_ID=dev-client -e CLIENT_SECRE
 Execute o script PowerShell para rodar o k6 e coletar metricas:
 
 ```
-pwsh .\tests\load\run_benchmark.ps1 -BaseUrl "http://localhost:5177" -Vus 5 -Duration "30s" -ClientId "dev-client" -ClientSecret "dev-client-secret"
+pwsh .\tests\load\run_benchmark.ps1 -BaseUrl "http://localhost:5180" -Vus 5 -Duration "30s" -ClientId "dev-client" -ClientSecret "dev-client-secret"
 ```
 
 Se o /auth/token estiver protegido:
 
 ```
-pwsh .\tests\load\run_benchmark.ps1 -BaseUrl "http://localhost:5177" -Vus 5 -Duration "30s" -AccessToken "SEU_TOKEN"
+pwsh .\tests\load\run_benchmark.ps1 -BaseUrl "http://localhost:5180" -Vus 5 -Duration "30s" -AccessToken "SEU_TOKEN"
 ```
 
 Os resultados sao gravados em `tests/load/results/`:

@@ -20,7 +20,19 @@ Documentacao oficial da API BFF para geracao de cobrancas Pix via Asaas.
 dotnet run --project FastPixBff
 ```
 
-Base URL local: `http://localhost:5177`
+Base URL local: `http://localhost:5180`
+
+## Executar stack completa (API + Docs + Web)
+
+```bash
+cd infra/dev
+docker compose up --build
+```
+
+URLs:
+- API: `http://localhost:${APP_PORT}`
+- Docs: `http://localhost:${DOCS_PORT}`
+- Web (Nuxt Admin): `http://localhost:${WEB_PORT}`
 
 ## Como navegar
 

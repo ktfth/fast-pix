@@ -6,7 +6,7 @@ export const options = {
   duration: __ENV.DURATION || "30s",
 };
 
-const baseUrl = __ENV.BASE_URL || "http://localhost:5177";
+const baseUrl = __ENV.BASE_URL || "http://localhost:5180";
 const clientId = __ENV.CLIENT_ID || "dev-client";
 const clientSecret = __ENV.CLIENT_SECRET || "dev-client-secret";
 const accessTokenEnv = __ENV.ACCESS_TOKEN;

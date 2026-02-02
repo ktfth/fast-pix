@@ -60,6 +60,14 @@ status das cobrancas.
   - autenticado (policy `charges:read`)
   - busca por referencia externa
 
+- `GET /api/charges/list`:
+  - autenticado (policy `charges:read`)
+  - paginação e filtros para histórico
+
+- `GET /api/charges/stats`:
+  - autenticado (policy `charges:read`)
+  - estatísticas agregadas para dashboard
+
 - `POST /webhooks/asaas`:
   - publico (valida token do webhook se configurado)
   - atualiza status das cobrancas
@@ -138,7 +146,10 @@ HttpClient configurado com:
 
 ### Inicializacao
 1) `dotnet run`
-2) Servico exposto em `http://localhost:5177`
+2) Servico exposto em `http://localhost:5180`
+
+Para stack completa:
+`docker compose up --build` em `infra/dev`.
 
 ### Migrations
 
@@ -148,4 +159,3 @@ O app aplica migrations automaticamente no startup.
 
 Os testes de contrato sao executados via Newman:
 `npm test` em `tests/newman`.
-

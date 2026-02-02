@@ -54,7 +54,7 @@
       <template #footer>
         <div class="text-center text-sm text-gray-600">
           <p>Credenciais padrão de desenvolvimento:</p>
-          <p class="font-mono text-xs mt-1">dev-client / dev-secret-key</p>
+          <p class="font-mono text-xs mt-1">dev-client / dev-client-secret</p>
         </div>
       </template>
     </Card>

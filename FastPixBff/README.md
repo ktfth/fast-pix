@@ -41,6 +41,8 @@ setx Auth__Clients__0__Scopes "charges:read,charges:write"
 - `POST /auth/token`
 - `POST /api/charges/pix`
 - `GET /api/charges/{paymentId}`
+- `GET /api/charges/list`
+- `GET /api/charges/stats`
 - `POST /webhooks/asaas`
 - `GET /health`
 - Swagger UI: `GET /docs`
@@ -48,13 +50,13 @@ setx Auth__Clients__0__Scopes "charges:read,charges:write"
 ## Exemplo de cobranca Pix
 
 ```
-curl -X POST http://localhost:5000/auth/token ^
+curl -X POST http://localhost:5180/auth/token ^
   -H "Content-Type: application/json" ^
   -d "{\"clientId\":\"seu-cliente\",\"clientSecret\":\"seu-segredo\"}"
 ```
 
 ```
-curl -X POST http://localhost:5000/api/charges/pix ^
+curl -X POST http://localhost:5180/api/charges/pix ^
   -H "Content-Type: application/json" ^
   -H "Authorization: Bearer SEU_TOKEN" ^
   -d "{\"name\":\"Maria Silva\",\"cpfCnpj\":\"12345678900\",\"email\":\"maria@email.com\",\"mobilePhone\":\"11999999999\",\"amount\":25.90,\"description\":\"Pedido 123\"}"

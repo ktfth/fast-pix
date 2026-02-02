@@ -2,22 +2,26 @@
 
 ## Fluxo principal
 
-1. Criar uma cobranca Pix em `/api/charges/pix`.
-2. Entregar o QR Code (Base64) ou o payload copia-e-cola para o pagador.
-3. Consultar status em `/api/charges/{paymentId}` ou receber eventos via webhook.
+1. Autenticar em `POST /auth/token` e obter o JWT.
+2. Criar uma cobranca Pix em `/api/charges/pix`.
+3. Entregar o QR Code (Base64) ou o payload copia-e-cola para o pagador.
+4. Consultar status em `/api/charges/{paymentId}` ou receber eventos via webhook.
+5. Usar `/api/charges/list` e `/api/charges/stats` para dashboard e historico.
 
 ## Ambientes
 
 - Producao: `https://api.fastpix.com`
 - Sandbox: `https://sandbox.fastpix.com`
-- Local: `http://localhost:5177`
+- Local (dotnet run): `http://localhost:5180`
+- Local (docker compose): `http://localhost:${APP_PORT}`
 
 ## Exemplo rapido (cURL)
 
 ### Criar cobranca
 ```bash
-curl -X POST http://localhost:5177/api/charges/pix \
+curl -X POST http://localhost:5180/api/charges/pix \
   -H "Content-Type: application/json" \
+  -H "Authorization: Bearer SEU_TOKEN" \
   -d '{
     "name": "Joao da Silva",
     "cpfCnpj": "12345678901",
@@ -28,7 +32,20 @@ curl -X POST http://localhost:5177/api/charges/pix \
 
 ### Consultar cobranca
 ```bash
-curl http://localhost:5177/api/charges/pay_abc123def456
+curl http://localhost:5180/api/charges/pay_abc123def456 \
+  -H "Authorization: Bearer SEU_TOKEN"
+```
+
+### Listar cobrancas
+```bash
+curl "http://localhost:5180/api/charges/list?page=1&pageSize=20" \
+  -H "Authorization: Bearer SEU_TOKEN"
+```
+
+### Estatisticas
+```bash
+curl http://localhost:5180/api/charges/stats \
+  -H "Authorization: Bearer SEU_TOKEN"
 ```
 
 ## Webhook (Asaas)

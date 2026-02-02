@@ -1,7 +1,4 @@
 export default defineNuxtRouteMiddleware((to, from) => {
-  // Skip se estiver indo para a mesma rota
-  if (to.path === from.path) return
-  
   const auth = useAuth()
 
   // Carrega do storage apenas uma vez

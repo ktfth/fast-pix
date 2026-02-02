@@ -7,7 +7,8 @@ API BFF (Backend for Frontend) para geração de cobranças Pix utilizando a pla
 **Base URL:**
 - Produção: `https://api.fastpix.com`
 - Sandbox: `https://sandbox.fastpix.com`
-- Local: `http://localhost:5177`
+- Local (dotnet run): `http://localhost:5180`
+- Local (docker compose): `http://localhost:${APP_PORT}`
 
 **Content-Type:** `application/json`
 
@@ -15,7 +16,18 @@ API BFF (Backend for Frontend) para geração de cobranças Pix utilizando a pla
 
 ## Autenticação
 
-A API não requer autenticação para os endpoints públicos. O webhook requer validação via header `asaas-access-token`.
+Os endpoints `/api/*` exigem autenticação via JWT. O token é obtido em
+`POST /auth/token` e enviado no header:
+
+```
+Authorization: Bearer <token>
+```
+
+O webhook é público, mas pode validar o header `asaas-access-token` quando configurado.
+
+**Escopos usados:**
+- `charges:read` para leitura
+- `charges:write` para criação de cobranças
 
 ---
 
@@ -73,6 +85,32 @@ Retorna status detalhado de todos os componentes.
   ]
 }
 ```
+
+---
+
+### Autenticação
+
+#### POST /auth/token
+Gera um JWT para acesso aos endpoints protegidos.
+
+**Request Body:**
+```json
+{
+  "clientId": "seu-cliente",
+  "clientSecret": "seu-segredo"
+}
+```
+
+**Response 200:**
+```json
+{
+  "accessToken": "eyJhbGciOiJIUzI1NiIs...",
+  "tokenType": "Bearer",
+  "expiresIn": 3600
+}
+```
+
+**Response 401:** Credenciais inválidas
 
 ---
 
@@ -171,6 +209,57 @@ Consulta o status de uma cobrança.
 
 ---
 
+#### GET /api/charges/list
+Lista cobranças paginadas para histórico e dashboard.
+
+**Query Parameters:**
+| Parâmetro | Tipo | Obrigatório | Descrição |
+|----------|------|-------------|-----------|
+| page | int | Não | Página (default: 1) |
+| pageSize | int | Não | Itens por página (default: 20, max: 100) |
+| status | string | Não | Filtro por status (ex: PENDING, RECEIVED) |
+| fromDate | string | Não | Data inicial (YYYY-MM-DD) |
+| toDate | string | Não | Data final (YYYY-MM-DD) |
+
+**Response 200:**
+```json
+{
+  "items": [
+    {
+      "id": "pay_abc123def456",
+      "asaasPaymentId": "pay_abc123def456",
+      "status": "PENDING",
+      "amount": 100.00,
+      "dueDate": "2024-12-31",
+      "paidAt": null,
+      "createdAt": "2024-12-01T12:30:00.0000000Z",
+      "subscriberName": "João da Silva"
+    }
+  ],
+  "totalCount": 128,
+  "page": 1,
+  "pageSize": 20
+}
+```
+
+---
+
+#### GET /api/charges/stats
+Retorna estatísticas agregadas para o dashboard.
+
+**Response 200:**
+```json
+{
+  "totalToday": 12,
+  "pendingCount": 5,
+  "receivedCount": 7,
+  "totalAmountToday": 1520.75,
+  "totalAmountReceived": 980.25
+}
+```
+
+---
+
 ### Webhook
 
 #### POST /webhooks/asaas
@@ -229,11 +318,23 @@ Ao exceder o limite, retorna `429 Too Many Requests` com header `Retry-After`.
 
 ## Exemplos de Uso
 
+### cURL - Autenticação
+
+```bash
+curl -X POST http://localhost:5180/auth/token \
+  -H "Content-Type: application/json" \
+  -d '{
+    "clientId": "seu-cliente",
+    "clientSecret": "seu-segredo"
+  }'
+```
+
 ### cURL - Criar Cobrança
 
 ```bash
-curl -X POST http://localhost:5177/api/charges/pix \
+curl -X POST http://localhost:5180/api/charges/pix \
   -H "Content-Type: application/json" \
+  -H "Authorization: Bearer SEU_TOKEN" \
   -d '{
     "name": "João da Silva",
     "cpfCnpj": "12345678901",
@@ -245,13 +346,14 @@ curl -X POST http://localhost:5177/api/charges/pix \
 ### cURL - Consultar Cobrança
 
 ```bash
-curl http://localhost:5177/api/charges/pay_abc123def456
+curl http://localhost:5180/api/charges/pay_abc123def456 \
+  -H "Authorization: Bearer SEU_TOKEN"
 ```
 
 ### cURL - Health Check
 
 ```bash
-curl http://localhost:5177/health/live
+curl http://localhost:5180/health/live
 ```
 
 ---
@@ -261,9 +363,12 @@ curl http://localhost:5177/health/live
 ### JavaScript/TypeScript
 
 ```typescript
-const response = await fetch('http://localhost:5177/api/charges/pix', {
+const response = await fetch('http://localhost:5180/api/charges/pix', {
   method: 'POST',
-  headers: { 'Content-Type': 'application/json' },
+  headers: {
+    'Content-Type': 'application/json',
+    'Authorization': 'Bearer SEU_TOKEN'
+  },
   body: JSON.stringify({
     name: 'João da Silva',
     cpfCnpj: '12345678901',
@@ -280,8 +385,10 @@ console.log('Pix Copia-Cola:', data.payload);
 
 ```csharp
 using var client = new HttpClient();
+client.DefaultRequestHeaders.Authorization =
+    new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", "SEU_TOKEN");
 var response = await client.PostAsJsonAsync(
-    "http://localhost:5177/api/charges/pix",
+    "http://localhost:5180/api/charges/pix",
     new {
         name = "João da Silva",
         cpfCnpj = "12345678901",

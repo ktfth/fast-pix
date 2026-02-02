@@ -9,13 +9,14 @@ Aplicação administrativa para gerenciamento de cobranças PIX usando a API Fas
 - **PrimeVue** - Biblioteca de componentes UI
 - **Pinia** - Gerenciamento de estado
 - **Tailwind CSS** - Estilização
-- **Axios** - Cliente HTTP
+- **Fetch ($fetch)** - Cliente HTTP
 
 ## 📋 Pré-requisitos
 
 - Node.js 18+ 
 - npm ou yarn
 - API FastPix rodando em `http://localhost:5180`
+- (Opcional) Docker para rodar a stack completa via `infra/`
 
 ## 🔧 Instalação
 
@@ -50,6 +51,19 @@ npm run preview
 ```
 
 A aplicação estará disponível em `http://localhost:3000`
+
+## 🐳 Rodando via Docker Compose
+
+```bash
+cd infra/dev
+docker compose up --build
+```
+
+URLs:
+- API: `http://localhost:${APP_PORT}`
+- Web (Nuxt): `http://localhost:${WEB_PORT}`
+
+Dentro do container, a UI fala com a API usando `http://api:8080`.
 
 ## 📁 Estrutura do Projeto
 
@@ -102,13 +116,13 @@ A aplicação usa autenticação baseada em JWT:
 
 ```
 Client ID: dev-client
-Client Secret: dev-secret-key
+Client Secret: dev-client-secret
 ```
 
 ## 📄 Páginas
 
 ### Dashboard (`/`)
-- Estatísticas gerais (total, pagas, pendentes)
+- Estatísticas do dia (total, pagas, pendentes)
 - Cobranças recentes
 - Acesso rápido para criar nova cobrança
 
@@ -224,6 +238,11 @@ const stats = await api.getStats()
 ```bash
 # Base URL da API FastPix
 NUXT_PUBLIC_API_BASE_URL=http://localhost:5180
+```
+
+Quando rodando no Docker Compose:
+```
+NUXT_PUBLIC_API_BASE_URL=http://api:8080
 ```
 
 ## 🚧 Funcionalidades Pendentes
