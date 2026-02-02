@@ -75,6 +75,18 @@ builder.Services.AddAuthorization(options =>
         .Build();
 });
 
+// ===== CORS PARA NUXT APP =====
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("NuxtApp", policy =>
+    {
+        policy.WithOrigins("http://localhost:3000")
+              .AllowAnyMethod()
+              .AllowAnyHeader()
+              .AllowCredentials();
+    });
+});
+
 // ===== CONFIGURAÇÕES DE PRODUÇÃO =====
 builder.Services.AddResponseCompression(o =>
 {
@@ -216,6 +228,7 @@ app.Use(async (ctx, next) =>
 });
 
 app.UseResponseCompression();
+app.UseCors("NuxtApp"); // CORS antes de autenticação
 app.UseRateLimiter();
 app.UseStaticFiles();
 

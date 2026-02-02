@@ -265,7 +265,6 @@ public sealed class ChargeService : IChargeService
         CancellationToken ct = default)
     {
         var query = _db.Charges
-            .Include(c => c.Subscriber)
             .AsNoTracking()
             .AsQueryable();
 
@@ -278,9 +277,11 @@ public sealed class ChargeService : IChargeService
         if (toDate.HasValue)
             query = query.Where(c => c.CreatedAt <= toDate.Value.AddDays(1));
 
+        // Count without join to keep it fast.
         var totalCount = await query.CountAsync(ct);
 
         var items = await query
+            .Include(c => c.Subscriber)
             .OrderByDescending(c => c.CreatedAt)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
@@ -294,25 +295,29 @@ public sealed class ChargeService : IChargeService
         var today = DateTime.UtcNow.Date;
         var tomorrow = today.AddDays(1);
 
-        var todayCharges = await _db.Charges
+        var totalToday = await _db.Charges
+            .AsNoTracking()
+            .CountAsync(c => c.CreatedAt >= today && c.CreatedAt < tomorrow, ct);
+
+        var totalAmountToday = await _db.Charges
             .AsNoTracking()
             .Where(c => c.CreatedAt >= today && c.CreatedAt < tomorrow)
-            .ToListAsync(ct);
-
-        var totalToday = todayCharges.Count;
-        var totalAmountToday = todayCharges.Sum(c => c.Amount);
+            .Select(c => (decimal?)c.Amount)
+            .SumAsync(ct) ?? 0m;
 
         var pendingCount = await _db.Charges
             .AsNoTracking()
             .CountAsync(c => c.Status == ChargeStatus.Pending, ct);
 
-        var receivedQuery = await _db.Charges
+        var receivedCount = await _db.Charges
+            .AsNoTracking()
+            .CountAsync(c => c.Status == ChargeStatus.Received || c.Status == ChargeStatus.Confirmed, ct);
+
+        var totalAmountReceived = await _db.Charges
             .AsNoTracking()
             .Where(c => c.Status == ChargeStatus.Received || c.Status == ChargeStatus.Confirmed)
-            .ToListAsync(ct);
-
-        var receivedCount = receivedQuery.Count;
-        var totalAmountReceived = receivedQuery.Sum(c => c.Amount);
+            .Select(c => (decimal?)c.Amount)
+            .SumAsync(ct) ?? 0m;
 
         return new ChargeStats(totalToday, pendingCount, receivedCount, totalAmountToday, totalAmountReceived);
     }
