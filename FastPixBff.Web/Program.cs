@@ -146,8 +146,24 @@ app.MapPost("/auth/login", async (
             AllowRefresh = true
         });
 
-    // Redireciona para a página de destino - o cookie JÁ está no response
-    return Results.Redirect(string.IsNullOrWhiteSpace(returnUrl) ? "/" : returnUrl);
+    // Redireciona para página intermediária que salva o token e depois redireciona
+    var redirectTarget = string.IsNullOrWhiteSpace(returnUrl) ? "/" : returnUrl;
+    return Results.Content($@"
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Autenticando...</title>
+</head>
+<body>
+    <p>Autenticando...</p>
+    <script>
+        localStorage.setItem('authToken', '{tokenResponse.AccessToken}');
+        localStorage.setItem('authExpiresAt', '{DateTime.UtcNow.AddSeconds(tokenResponse.ExpiresIn - 60):o}');
+        window.location.href = '{redirectTarget}';
+    </script>
+</body>
+</html>
+", "text/html");
 }).AllowAnonymous().DisableAntiforgery();
 
 app.MapPost("/auth/logout", async (HttpContext context) =>
