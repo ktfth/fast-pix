@@ -60,7 +60,7 @@ services:
       context: ../..
       dockerfile: tests/newman/Dockerfile
     environment:
-      BASE_URL: http://api:8080
+      BASE_URL: http://api:7000
     depends_on:
       - api
     profiles: ["tests"]

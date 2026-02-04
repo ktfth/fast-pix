@@ -1,0 +1,94 @@
+title FastPix BFF - Arquitetura Local e Integrações
+
+// Orquestrador principal
+Tilt [icon: docker, label: "Tilt Orquestrador"]
+
+// Infraestrutura local
+Infraestrutura [icon: server, color: blue] {
+  SQL Server [icon: microsoftsqlserver, label: "SQL Server"]
+}
+
+// Backend principal
+Backend [icon: dotnet, color: green] {
+  FastPix API [icon: dotnet, label: "ASP.NET Core API"]
+
+  // Entidades internas
+  ApiClients [icon: users, label: "ApiClients"]
+  Charges [icon: dollar-sign, label: "Charges"]
+  Subscribers [icon: user, label: "Subscribers"]
+
+  // Funcionalidades agrupadas
+  Autenticacao [icon: key, label: "JWT Auth"]
+  Rate Limiting [icon: filter, label: "Rate Limiting"]
+  Circuit Breaker [icon: activity, label: "Circuit Breaker"]
+  Retries Timeouts [icon: clock, label: "Retries/Timeouts"]
+  Webhook [icon: link, label: "Webhook"]
+  Open Finance [icon: bank, label: "Open Finance"]
+  Observabilidade [icon: bar-chart, label: "Observabilidade"] {
+    Health Checks [icon: heart, label: "Health"]
+    Trace Logs [icon: file-text, label: "Trace/Logs"]
+    Metrics [icon: trending-up, label: "Metrics"]
+  }
+  Configuracao [icon: settings, label: "Configuração"]
+}
+
+// Frontend local
+Frontend [icon: monitor, color: purple] {
+  Web [icon: nuxtdotjs, label: "Nuxt Web"]
+}
+
+// Documentação
+Docs [icon: book, color: orange] {
+  MkDocs [icon: book-open, label: "MkDocs"]
+}
+
+// Testes automatizados
+Tests [icon: check-circle, color: red] {
+  Newman [icon: play-circle, label: "Newman"]
+  Specs [icon: file, label: "SpecFlow"]
+  LoadTest [icon: activity, label: "k6"]
+}
+
+// APIs externas
+Asaas API [icon: cloud, label: "Asaas API"]
+Belvo API [icon: cloud, label: "Belvo API"]
+
+// Conexões de orquestração
+Tilt > SQL Server
+Tilt > FastPix API
+Tilt > Web
+Tilt > MkDocs
+
+// Conexões internas
+FastPix API <> SQL Server: persistência
+FastPix API <> ApiClients
+FastPix API <> Charges
+Charges <> Subscribers
+
+// Funcionalidades internas
+FastPix API > Autenticacao
+FastPix API > Rate Limiting
+FastPix API > Circuit Breaker
+FastPix API > Retries Timeouts
+FastPix API > Webhook
+FastPix API > Open Finance
+FastPix API > Observabilidade
+FastPix API > Configuracao
+
+// Consumo de API por clientes internos
+Web > FastPix API
+MkDocs > FastPix API
+
+// Integrações externas
+FastPix API > Asaas API: integração externa
+FastPix API > Belvo API: integração externa
+
+// Webhook externo
+
+// Observabilidade
+
+// Configuração centralizada
+Tilt > Tests
+Tests > FastPix API
+Webhook < Asaas API: eventos Pix
+Tilt < Observabilidade: dashboard/logs
