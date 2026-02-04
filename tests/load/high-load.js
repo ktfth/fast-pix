@@ -15,7 +15,7 @@ export const options = {
   },
 };
 
-const baseUrl = __ENV.BASE_URL || 'http://localhost:5177';
+const baseUrl = __ENV.BASE_URL || 'http://localhost:7000';
 const token = __ENV.AUTH_TOKEN || '';
 
 function authHeaders() {

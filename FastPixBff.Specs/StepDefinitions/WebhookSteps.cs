@@ -23,15 +23,15 @@ public class WebhookSteps
     }
 
     [Given(@"que o webhook esta configurado sem token de autenticacao")]
-    public void GivenQueOWebhookEstaConfiguradoSemTokenDeAutenticacao()
+    public async Task GivenQueOWebhookEstaConfiguradoSemTokenDeAutenticacao()
     {
-        RecreateFactoryWithWebhookToken(null);
+        await RecreateFactoryWithWebhookToken(null);
     }
 
     [Given(@"que o webhook esta configurado com token ""(.*)""")]
-    public void GivenQueOWebhookEstaConfiguradoComToken(string token)
+    public async Task GivenQueOWebhookEstaConfiguradoComToken(string token)
     {
-        RecreateFactoryWithWebhookToken(token);
+        await RecreateFactoryWithWebhookToken(token);
     }
 
     [When(@"eu recebo uma notificacao de webhook com evento ""(.*)""")]
@@ -105,7 +105,7 @@ public class WebhookSteps
         receivedProperty.GetBoolean().Should().BeTrue();
     }
 
-    private void RecreateFactoryWithWebhookToken(string? token)
+    private async Task RecreateFactoryWithWebhookToken(string? token)
     {
         // Dispose existing factory and client
         if (_scenarioContext.TryGetValue<FastPixWebApplicationFactory>(out var existingFactory))
@@ -124,8 +124,27 @@ public class WebhookSteps
             WebhookToken = token
         };
 
+        var client = factory.CreateClient();
+
+        // Authenticate for endpoints that require JWT
+        var tokenResponse = await client.PostAsJsonAsync("/auth/token", new
+        {
+            clientId = "dev-client",
+            clientSecret = "dev-client-secret"
+        });
+
+        if (tokenResponse.IsSuccessStatusCode)
+        {
+            var json = await tokenResponse.Content.ReadFromJsonAsync<JsonElement>();
+            if (json.TryGetProperty("accessToken", out var tokenProp))
+            {
+                client.DefaultRequestHeaders.Authorization =
+                    new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", tokenProp.GetString());
+            }
+        }
+
         _scenarioContext.Set(factory);
-        _scenarioContext.Set(factory.CreateClient());
+        _scenarioContext.Set(client);
     }
 
     private async Task SendWebhookRequest()

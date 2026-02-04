@@ -1,3 +1,6 @@
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json;
 using FastPixBff.Specs.Drivers;
 using TechTalk.SpecFlow;
 
@@ -14,18 +17,18 @@ public class HealthSteps
     }
 
     [Given(@"que o banco de dados esta acessivel")]
-    public void GivenQueOBancoDeDadosEstaAcessivel()
+    public async Task GivenQueOBancoDeDadosEstaAcessivel()
     {
-        RecreateFactoryWithSettings(simulateDatabaseFailure: false);
+        await RecreateFactoryWithSettings(simulateDatabaseFailure: false);
     }
 
     [Given(@"que o banco de dados nao esta acessivel")]
-    public void GivenQueOBancoDeDadosNaoEstaAcessivel()
+    public async Task GivenQueOBancoDeDadosNaoEstaAcessivel()
     {
-        RecreateFactoryWithSettings(simulateDatabaseFailure: true);
+        await RecreateFactoryWithSettings(simulateDatabaseFailure: true);
     }
 
-    private void RecreateFactoryWithSettings(bool simulateDatabaseFailure)
+    private async Task RecreateFactoryWithSettings(bool simulateDatabaseFailure)
     {
         // Dispose existing factory and client
         if (_scenarioContext.TryGetValue<FastPixWebApplicationFactory>(out var existingFactory))
@@ -44,7 +47,28 @@ public class HealthSteps
             SimulateDatabaseFailure = simulateDatabaseFailure
         };
 
+        var client = factory.CreateClient();
+
+        if (!simulateDatabaseFailure)
+        {
+            var tokenResponse = await client.PostAsJsonAsync("/auth/token", new
+            {
+                clientId = "dev-client",
+                clientSecret = "dev-client-secret"
+            });
+
+            if (tokenResponse.IsSuccessStatusCode)
+            {
+                var json = await tokenResponse.Content.ReadFromJsonAsync<JsonElement>();
+                if (json.TryGetProperty("accessToken", out var tokenProp))
+                {
+                    client.DefaultRequestHeaders.Authorization =
+                        new AuthenticationHeaderValue("Bearer", tokenProp.GetString());
+                }
+            }
+        }
+
         _scenarioContext.Set(factory);
-        _scenarioContext.Set(factory.CreateClient());
+        _scenarioContext.Set(client);
     }
 }

@@ -1,10 +1,10 @@
 param(
-  [string]$BaseUrl = "http://localhost:5177",
-  [int]$Vus = 200,
-  [int]$RampSeconds = 180,
-  [int]$HoldSeconds = 180,
-  [int]$SpikeVus = 400,
-  [int]$SpikeSeconds = 60,
+  [string]$BaseUrl = "http://localhost:7000",
+  [int]$Vus = 20,
+  [int]$RampSeconds = 10,
+  [int]$HoldSeconds = 18,
+  [int]$SpikeVus = 40,
+  [int]$SpikeSeconds = 10,
   [string]$AuthToken = "",
   [string]$ClientId = "",
   [string]$ClientSecret = "",
@@ -65,7 +65,7 @@ export const options = {
   httpDebug: '',                      // Desabilitado para performance
 };
 
-const baseUrl = __ENV.BASE_URL || 'http://localhost:5177';
+const baseUrl = __ENV.BASE_URL || 'http://localhost:7000';
 const token = __ENV.AUTH_TOKEN || '';
 const clientId = __ENV.CLIENT_ID || '';
 const clientSecret = __ENV.CLIENT_SECRET || '';

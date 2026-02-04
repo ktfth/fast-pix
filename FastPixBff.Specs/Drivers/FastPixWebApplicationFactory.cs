@@ -16,15 +16,18 @@ public class FastPixWebApplicationFactory : WebApplicationFactory<Program>
     {
         builder.ConfigureServices(services =>
         {
-            // Remove DbContext
-            var dbDescriptor = services.SingleOrDefault(d => d.ServiceType == typeof(DbContextOptions<FastPixDbContext>));
-            if (dbDescriptor != null) services.Remove(dbDescriptor);
+            // Remove all DbContextPool-related registrations (pool, lease, options, context)
+            var dbRelated = services
+                .Where(d => d.ServiceType.FullName != null &&
+                            d.ServiceType.FullName.Contains(nameof(FastPixDbContext)))
+                .ToList();
+            foreach (var d in dbRelated) services.Remove(d);
 
             // Remove Asaas service
             var asaasDescriptor = services.SingleOrDefault(d => d.ServiceType == typeof(IAsaasService));
             if (asaasDescriptor != null) services.Remove(asaasDescriptor);
 
-            // Add in-memory database
+            // Add in-memory database (without pooling)
             services.AddDbContext<FastPixDbContext>(o =>
             {
                 if (SimulateDatabaseFailure)

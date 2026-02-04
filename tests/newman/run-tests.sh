@@ -21,7 +21,7 @@ usage() {
     echo "Uso: $0 [ambiente] [opções]"
     echo ""
     echo "Ambientes:"
-    echo "  local       Testa contra localhost:5177 (padrão)"
+    echo "  local       Testa contra localhost:7000 (padrão)"
     echo "  sandbox     Testa contra sandbox.fastpix.com"
     echo "  production  Testa contra api.fastpix.com"
     echo ""

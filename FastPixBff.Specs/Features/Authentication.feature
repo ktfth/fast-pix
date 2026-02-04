@@ -1,3 +1,4 @@
+# language: en
 Feature: Authentication Flow
   Para garantir segurança e acesso ao sistema
   Como um usuário do sistema
@@ -5,7 +6,7 @@ Feature: Authentication Flow
 
   Background:
     Given a aplicação FastPix Web está rodando
-    And a API FastPix está rodando em "http://localhost:5180"
+    And a API FastPix está rodando em "http://host.docker.internal:7000"
     And existe um cliente válido com ClientId "dev-client"
 
   @critical @authentication

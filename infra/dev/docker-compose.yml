@@ -32,8 +32,10 @@ services:
       Belvo__SecretPassword: ${BELVO_SECRET_PASSWORD}
       Docs__Enabled: "true"
       Docs__RoutePrefix: "docs"
+      Otel__ExporterEndpoint: "http://jaeger:4317"
     depends_on:
       - db
+      - jaeger
     ports:
       - "${APP_PORT}:8080"
 
@@ -59,12 +61,14 @@ services:
     build:
       context: ../..
       dockerfile: tests/newman/Dockerfile
-    environment:
-      BASE_URL: http://api:7000
     depends_on:
       - api
     profiles: ["tests"]
-    command: ["npm", "run", "test:flow"]
+    command: >
+      npx newman run ../../postman/FastPix-BFF.postman_collection.json
+      -e ../../postman/environments/local.postman_environment.json
+      --folder "Fluxo Completo"
+      --env-var baseUrl=http://host.docker.internal:7000
 
   specs:
     build:
@@ -79,6 +83,32 @@ services:
     depends_on:
       - db
     profiles: ["tests"]
+
+  jaeger:
+    image: jaegertracing/all-in-one:latest
+    ports:
+      - "16686:16686"
+    environment:
+      COLLECTOR_OTLP_ENABLED: "true"
+
+  prometheus:
+    image: prom/prometheus:latest
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml
+
+  grafana:
+    image: grafana/grafana:latest
+    ports:
+      - "3001:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Admin
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning
 
 volumes:
   mssql-data:

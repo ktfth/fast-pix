@@ -20,6 +20,10 @@ using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
+using OpenTelemetry.Metrics;
+using OpenTelemetry.Resources;
+using OpenTelemetry.Trace;
+using OpenTelemetry.Logs;
 
 // ===== THREAD POOL PARA ALTA CONCORRÊNCIA =====
 ThreadPool.SetMinThreads(200, 200);
@@ -232,6 +236,38 @@ else
 
 builder.Services.AddProblemDetails();
 
+// ===== OPENTELEMETRY =====
+var otelServiceName = builder.Configuration.GetValue("Otel:ServiceName", "fastpix-bff");
+var otelExporterEndpoint = builder.Configuration.GetValue("Otel:ExporterEndpoint", "http://localhost:4317");
+
+builder.Services.AddOpenTelemetry()
+    .WithTracing(tracing =>
+    {
+        tracing
+            .SetResourceBuilder(ResourceBuilder.CreateDefault().AddService(otelServiceName))
+            .AddAspNetCoreInstrumentation()
+            .AddHttpClientInstrumentation()
+            .AddSqlClientInstrumentation(o => o.SetDbStatementForText = true)
+            .AddOtlpExporter(o => o.Endpoint = new Uri(otelExporterEndpoint));
+    })
+    .WithMetrics(metrics =>
+    {
+        metrics
+            .SetResourceBuilder(ResourceBuilder.CreateDefault().AddService(otelServiceName))
+            .AddAspNetCoreInstrumentation()
+            .AddHttpClientInstrumentation()
+            .AddRuntimeInstrumentation()
+            .AddPrometheusExporter();
+    });
+
+builder.Logging.AddOpenTelemetry(logging =>
+{
+    logging.SetResourceBuilder(ResourceBuilder.CreateDefault().AddService(otelServiceName));
+    logging.IncludeScopes = true;
+    logging.IncludeFormattedMessage = true;
+    logging.AddOtlpExporter(o => o.Endpoint = new Uri(otelExporterEndpoint));
+});
+
 var app = builder.Build();
 
 var docsEnabled = builder.Configuration.GetValue("Docs:Enabled", true);
@@ -242,7 +278,14 @@ using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<FastPixDbContext>();
     var logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
-    MigrateWithRetryAsync(db, logger).GetAwaiter().GetResult();
+    if (db.Database.IsRelational())
+    {
+        MigrateWithRetryAsync(db, logger).GetAwaiter().GetResult();
+    }
+    else
+    {
+        db.Database.EnsureCreated();
+    }
     var authSeed = scope.ServiceProvider.GetRequiredService<IOptions<AuthSeedOptions>>().Value;
     AuthSeeder.SeedAsync(db, authSeed, logger).GetAwaiter().GetResult();
 }
@@ -302,6 +345,10 @@ if (!app.Environment.IsDevelopment())
 
 app.UseAuthentication();
 app.UseAuthorization();
+
+app.MapPrometheusScrapingEndpoint() // /metrics
+    .AllowAnonymous()
+    .DisableRateLimiting();
 
 // ===== ENDPOINTS =====
 
@@ -631,6 +678,7 @@ app.MapPost("/webhooks/asaas", async (
 
     return Results.Ok(new { received = true });
 })
+.AllowAnonymous()
 .RequireRateLimiting("webhook")
 .WithName("AsaasWebhook")
 .ExcludeFromDescription();

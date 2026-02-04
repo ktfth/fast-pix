@@ -8,8 +8,8 @@ Funcionalidade: Consultar Cobranca
     Dado que o servico Asaas esta disponivel
 
   Cenario: Consultar cobranca existente
-    Dado que existe uma cobranca com id "pay_mock_000001"
-    Quando eu faco uma requisicao GET para "/api/charges/pay_mock_000001"
+    Dado que existe uma cobranca pendente
+    Quando eu consulto a cobranca pelo id
     Entao o status da resposta deve ser 200
     E a resposta deve ter o campo "id"
     E a resposta deve ter o campo "status"

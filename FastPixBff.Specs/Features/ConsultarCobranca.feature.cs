@@ -112,10 +112,10 @@ namespace FastPixBff.Specs.Features
   this.FeatureBackground();
 #line hidden
 #line 11
-    testRunner.Given("que existe uma cobranca com id \"pay_mock_000001\"", ((string)(null)), ((TechTalk.SpecFlow.Table)(null)), "Dado ");
+    testRunner.Given("que existe uma cobranca pendente", ((string)(null)), ((TechTalk.SpecFlow.Table)(null)), "Dado ");
 #line hidden
 #line 12
-    testRunner.When("eu faco uma requisicao GET para \"/api/charges/pay_mock_000001\"", ((string)(null)), ((TechTalk.SpecFlow.Table)(null)), "Quando ");
+    testRunner.When("eu consulto a cobranca pelo id", ((string)(null)), ((TechTalk.SpecFlow.Table)(null)), "Quando ");
 #line hidden
 #line 13
     testRunner.Then("o status da resposta deve ser 200", ((string)(null)), ((TechTalk.SpecFlow.Table)(null)), "Entao ");

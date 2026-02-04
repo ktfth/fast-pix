@@ -1,3 +1,6 @@
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json;
 using FastPixBff.Specs.Drivers;
 using TechTalk.SpecFlow;
 
@@ -14,11 +17,31 @@ public class TestHooks
     }
 
     [BeforeScenario]
-    public void BeforeScenario()
+    public async Task BeforeScenario()
     {
         var factory = new FastPixWebApplicationFactory();
         _scenarioContext.Set(factory);
-        _scenarioContext.Set(factory.CreateClient());
+
+        var client = factory.CreateClient();
+
+        // Authenticate with dev credentials to get JWT token
+        var tokenResponse = await client.PostAsJsonAsync("/auth/token", new
+        {
+            clientId = "dev-client",
+            clientSecret = "dev-client-secret"
+        });
+
+        if (tokenResponse.IsSuccessStatusCode)
+        {
+            var json = await tokenResponse.Content.ReadFromJsonAsync<JsonElement>();
+            if (json.TryGetProperty("accessToken", out var tokenProp))
+            {
+                client.DefaultRequestHeaders.Authorization =
+                    new AuthenticationHeaderValue("Bearer", tokenProp.GetString());
+            }
+        }
+
+        _scenarioContext.Set(client);
     }
 
     [AfterScenario]

@@ -19,7 +19,13 @@ public class ConsultarCobrancaSteps
     }
 
     [Given(@"que existe uma cobranca com id ""(.*)""")]
-    public void GivenQueExisteUmaCobrancaComId(string paymentId) => _paymentId = paymentId;
+    public async Task GivenQueExisteUmaCobrancaComId(string paymentId)
+    {
+        // Create a charge so it exists in the database, then use the returned ID
+        await CreateTestCharge();
+        // If mock returns a different ID, use the one returned by CreateTestCharge
+        _paymentId ??= paymentId;
+    }
 
     [Given(@"que existe uma cobranca pendente")]
     public async Task GivenQueExisteUmaCobrancaPendente() => await CreateTestCharge();

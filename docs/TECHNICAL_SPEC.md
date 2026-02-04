@@ -17,16 +17,18 @@ O FastPix BFF e uma API em ASP.NET Core que centraliza a criacao e consulta de c
                         ┌─────────────────────────────────────────────┐
                         │             Tilt (orquestrador)             │
                         │         http://localhost:10350              │
-                        └────┬────────┬────────┬────────┬────────┬───┘
-                             │        │        │        │        │
-                   ┌─────────▼──┐ ┌───▼────┐ ┌─▼─────┐ ┌▼─────┐ ┌▼──────┐
-                   │  SQL Server │ │  API   │ │  Web  │ │ Docs │ │ Tests │
-                   │  :1433      │ │ :7000  │ │ :3000 │ │ :8000│ │manual │
-                   └─────────────┘ └───┬────┘ └───────┘ └──────┘ └───────┘
-                                       │                          newman
-                                       ├──► Asaas API             specs
-                                       ├──► Belvo API             k6
-                                       └──► SQL Server
+                        └──┬───────┬───────┬───────┬───────┬─────┬───┘
+                           │       │       │       │       │     │
+                 ┌─────────▼──┐ ┌──▼───┐ ┌─▼────┐ ┌▼────┐ ┌▼───┐ ┌▼──────┐
+                 │  SQL Server │ │ API  │ │ Web  │ │Docs │ │Test│ │Observ.│
+                 │  :1433      │ │:7000 │ │:3000 │ │:8000│ │man.│ │       │
+                 └─────────────┘ └──┬───┘ └──────┘ └─────┘ └────┘ │Jaeger │
+                                    │                              │:16686 │
+                                    ├──► Asaas API                 │Prom.  │
+                                    ├──► Belvo API                 │:9090  │
+                                    ├──► SQL Server                │Grafana│
+                                    └──► Jaeger (OTLP :4317)       │:3001  │
+                                                                   └───────┘
 ```
 
 ### Infraestrutura local
@@ -34,15 +36,18 @@ O FastPix BFF e uma API em ASP.NET Core que centraliza a criacao e consulta de c
 O ambiente de desenvolvimento usa **Tilt** como orquestrador sobre Docker Compose.
 O Tilt oferece dashboard visual, controle de dependencias e trigger manual de testes.
 
-| Servico  | Porta | Label    | Descricao                          |
-|----------|-------|----------|------------------------------------|
-| db       | 1433  | infra    | SQL Server 2022                    |
-| api      | 7000  | backend  | ASP.NET Core 10.0 com hot reload   |
-| web      | 3000  | frontend | Nuxt 4 dev server                  |
-| docs     | 8000  | docs     | MkDocs com Material theme          |
-| newman   | -     | tests    | Testes API (trigger manual)        |
-| specs    | -     | tests    | Testes BDD SpecFlow (trigger manual)|
-| load-test| -     | tests    | k6 via PowerShell (trigger manual) |
+| Servico    | Porta | Label          | Descricao                          |
+|------------|-------|----------------|------------------------------------|
+| db         | 1433  | infra          | SQL Server 2022                    |
+| api        | 7000  | backend        | ASP.NET Core 10.0 com hot reload   |
+| web        | 3000  | frontend       | Nuxt 4 dev server                  |
+| docs       | 8000  | docs           | MkDocs com Material theme          |
+| jaeger     | 16686 | observability  | Distributed tracing (OTLP :4317)   |
+| prometheus | 9090  | observability  | Metricas e alertas                 |
+| grafana    | 3001  | observability  | Dashboards (Prometheus + Jaeger)   |
+| newman     | -     | tests          | Testes API (trigger manual)        |
+| specs      | -     | tests          | Testes BDD SpecFlow (trigger manual)|
+| load-test  | -     | tests          | k6 via PowerShell (trigger manual) |
 
 Iniciar o ambiente:
 
@@ -99,6 +104,9 @@ tilt down
 
 ## Observabilidade e operacao
 
+- **OpenTelemetry:** traces, metricas e logs exportados via OTLP para Jaeger.
+- **Prometheus:** metricas expostas em `/metrics`, coletadas a cada 15s.
+- **Grafana:** dashboards com datasources Prometheus e Jaeger pre-configurados.
 - Health checks em `/health`, `/health/live`, `/health/ready`.
 - TraceId retornado em erros (Problem Details).
 - Logs de eventos de webhook e falhas de integracao.

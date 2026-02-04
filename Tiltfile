@@ -17,11 +17,29 @@ dc_resource('db',
   labels=['infra']
 )
 
+# --- Observability ---
+
+dc_resource('jaeger',
+  labels=['observability'],
+  links=[link('http://localhost:16686', 'Jaeger UI')]
+)
+
+dc_resource('prometheus',
+  labels=['observability'],
+  links=[link('http://localhost:9090', 'Prometheus')]
+)
+
+dc_resource('grafana',
+  labels=['observability'],
+  resource_deps=['prometheus', 'jaeger'],
+  links=[link('http://localhost:3001', 'Grafana')]
+)
+
 # --- Backend ---
 
 dc_resource('api',
   labels=['backend'],
-  resource_deps=['db'],
+  resource_deps=['db', 'jaeger'],
   links=[
     link('http://localhost:7000/docs', 'Swagger'),
   ]
@@ -52,7 +70,7 @@ dc_resource('docs',
 
 local_resource('newman',
   labels=['tests'],
-  cmd='docker compose -f infra/dev/docker-compose.yml --profile tests run --no-deps --rm newman',
+  cmd='docker compose -p fastpix-bff-dev -f infra/dev/docker-compose.yml -f infra/dev/docker-compose.override.yml --profile tests run --no-deps --rm newman',
   auto_init=False,
   trigger_mode=TRIGGER_MODE_MANUAL,
   resource_deps=['api']
@@ -60,7 +78,7 @@ local_resource('newman',
 
 local_resource('specs',
   labels=['tests'],
-  cmd='docker compose -f infra/dev/docker-compose.yml --profile tests run --no-deps --rm specs',
+  cmd='docker compose -p fastpix-bff-dev -f infra/dev/docker-compose.yml -f infra/dev/docker-compose.override.yml --profile tests run --no-deps --rm specs',
   auto_init=False,
   trigger_mode=TRIGGER_MODE_MANUAL,
   resource_deps=['db']

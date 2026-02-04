@@ -12,15 +12,18 @@ tilt up
 
 Dashboard: http://localhost:10350
 
-| Servico   | URL                          | Label    |
-|-----------|------------------------------|----------|
-| API       | http://localhost:7000/docs    | backend  |
-| Web       | http://localhost:3000         | frontend |
-| Docs      | http://localhost:8000         | docs     |
-| DB        | localhost:1433               | infra    |
-| Newman    | (trigger manual no dashboard)| tests    |
-| Specs     | (trigger manual no dashboard)| tests    |
-| Load test | (trigger manual no dashboard)| tests    |
+| Servico    | URL                          | Label          |
+|------------|------------------------------|----------------|
+| API        | http://localhost:7000/docs    | backend        |
+| Web        | http://localhost:3000         | frontend       |
+| Docs       | http://localhost:8000         | docs           |
+| DB         | localhost:1433               | infra          |
+| Jaeger     | http://localhost:16686        | observability  |
+| Prometheus | http://localhost:9090         | observability  |
+| Grafana    | http://localhost:3001         | observability  |
+| Newman     | (trigger manual no dashboard)| tests          |
+| Specs      | (trigger manual no dashboard)| tests          |
+| Load test  | (trigger manual no dashboard)| tests          |
 
 Para derrubar:
 ```bash

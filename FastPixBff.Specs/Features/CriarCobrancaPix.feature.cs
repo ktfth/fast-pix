@@ -111,23 +111,23 @@ namespace FastPixBff.Specs.Features
 #line 7
   this.FeatureBackground();
 #line hidden
-                TechTalk.SpecFlow.Table table1 = new TechTalk.SpecFlow.Table(new string[] {
+                TechTalk.SpecFlow.Table table7 = new TechTalk.SpecFlow.Table(new string[] {
                             "Campo",
                             "Valor"});
-                table1.AddRow(new string[] {
+                table7.AddRow(new string[] {
                             "name",
                             "Joao da Silva"});
-                table1.AddRow(new string[] {
+                table7.AddRow(new string[] {
                             "cpfCnpj",
                             "12345678901"});
-                table1.AddRow(new string[] {
+                table7.AddRow(new string[] {
                             "email",
                             "joao@email.com"});
-                table1.AddRow(new string[] {
+                table7.AddRow(new string[] {
                             "mobilePhone",
                             "11999999999"});
 #line 11
-    testRunner.Given("que eu tenho os seguintes dados do cliente:", ((string)(null)), table1, "Dado ");
+    testRunner.Given("que eu tenho os seguintes dados do cliente:", ((string)(null)), table7, "Dado ");
 #line hidden
 #line 17
     testRunner.And("o valor da cobranca e 150.50", ((string)(null)), ((TechTalk.SpecFlow.Table)(null)), "E ");
@@ -181,17 +181,17 @@ namespace FastPixBff.Specs.Features
 #line 7
   this.FeatureBackground();
 #line hidden
-                TechTalk.SpecFlow.Table table2 = new TechTalk.SpecFlow.Table(new string[] {
+                TechTalk.SpecFlow.Table table8 = new TechTalk.SpecFlow.Table(new string[] {
                             "Campo",
                             "Valor"});
-                table2.AddRow(new string[] {
+                table8.AddRow(new string[] {
                             "name",
                             "Maria Santos"});
-                table2.AddRow(new string[] {
+                table8.AddRow(new string[] {
                             "cpfCnpj",
                             "98765432100"});
 #line 28
-    testRunner.Given("que eu tenho os seguintes dados do cliente:", ((string)(null)), table2, "Dado ");
+    testRunner.Given("que eu tenho os seguintes dados do cliente:", ((string)(null)), table8, "Dado ");
 #line hidden
 #line 32
     testRunner.And("o valor da cobranca e 50.00", ((string)(null)), ((TechTalk.SpecFlow.Table)(null)), "E ");
@@ -230,17 +230,17 @@ namespace FastPixBff.Specs.Features
 #line 7
   this.FeatureBackground();
 #line hidden
-                TechTalk.SpecFlow.Table table3 = new TechTalk.SpecFlow.Table(new string[] {
+                TechTalk.SpecFlow.Table table9 = new TechTalk.SpecFlow.Table(new string[] {
                             "Campo",
                             "Valor"});
-                table3.AddRow(new string[] {
+                table9.AddRow(new string[] {
                             "name",
                             "Pedro Almeida"});
-                table3.AddRow(new string[] {
+                table9.AddRow(new string[] {
                             "cpfCnpj",
                             "11122233344"});
 #line 38
-    testRunner.Given("que eu tenho os seguintes dados do cliente:", ((string)(null)), table3, "Dado ");
+    testRunner.Given("que eu tenho os seguintes dados do cliente:", ((string)(null)), table9, "Dado ");
 #line hidden
 #line 42
     testRunner.And("o valor da cobranca e 200.00", ((string)(null)), ((TechTalk.SpecFlow.Table)(null)), "E ");
@@ -282,17 +282,17 @@ namespace FastPixBff.Specs.Features
 #line 7
   this.FeatureBackground();
 #line hidden
-                TechTalk.SpecFlow.Table table4 = new TechTalk.SpecFlow.Table(new string[] {
+                TechTalk.SpecFlow.Table table10 = new TechTalk.SpecFlow.Table(new string[] {
                             "Campo",
                             "Valor"});
-                table4.AddRow(new string[] {
+                table10.AddRow(new string[] {
                             "name",
                             "Ana Costa"});
-                table4.AddRow(new string[] {
+                table10.AddRow(new string[] {
                             "cpfCnpj",
                             "55566677788"});
 #line 49
-    testRunner.Given("que eu tenho os seguintes dados do cliente:", ((string)(null)), table4, "Dado ");
+    testRunner.Given("que eu tenho os seguintes dados do cliente:", ((string)(null)), table10, "Dado ");
 #line hidden
 #line 53
     testRunner.And("o valor da cobranca e 100.00", ((string)(null)), ((TechTalk.SpecFlow.Table)(null)), "E ");
@@ -331,14 +331,14 @@ namespace FastPixBff.Specs.Features
 #line 7
   this.FeatureBackground();
 #line hidden
-                TechTalk.SpecFlow.Table table5 = new TechTalk.SpecFlow.Table(new string[] {
+                TechTalk.SpecFlow.Table table11 = new TechTalk.SpecFlow.Table(new string[] {
                             "Campo",
                             "Valor"});
-                table5.AddRow(new string[] {
+                table11.AddRow(new string[] {
                             "cpfCnpj",
                             "12345678901"});
 #line 59
-    testRunner.Given("que eu tenho os seguintes dados do cliente:", ((string)(null)), table5, "Dado ");
+    testRunner.Given("que eu tenho os seguintes dados do cliente:", ((string)(null)), table11, "Dado ");
 #line hidden
 #line 62
     testRunner.And("o valor da cobranca e 100.00", ((string)(null)), ((TechTalk.SpecFlow.Table)(null)), "E ");
@@ -377,14 +377,14 @@ namespace FastPixBff.Specs.Features
 #line 7
   this.FeatureBackground();
 #line hidden
-                TechTalk.SpecFlow.Table table6 = new TechTalk.SpecFlow.Table(new string[] {
+                TechTalk.SpecFlow.Table table12 = new TechTalk.SpecFlow.Table(new string[] {
                             "Campo",
                             "Valor"});
-                table6.AddRow(new string[] {
+                table12.AddRow(new string[] {
                             "name",
                             "Joao da Silva"});
 #line 68
-    testRunner.Given("que eu tenho os seguintes dados do cliente:", ((string)(null)), table6, "Dado ");
+    testRunner.Given("que eu tenho os seguintes dados do cliente:", ((string)(null)), table12, "Dado ");
 #line hidden
 #line 71
     testRunner.And("o valor da cobranca e 100.00", ((string)(null)), ((TechTalk.SpecFlow.Table)(null)), "E ");
@@ -423,17 +423,17 @@ namespace FastPixBff.Specs.Features
 #line 7
   this.FeatureBackground();
 #line hidden
-                TechTalk.SpecFlow.Table table7 = new TechTalk.SpecFlow.Table(new string[] {
+                TechTalk.SpecFlow.Table table13 = new TechTalk.SpecFlow.Table(new string[] {
                             "Campo",
                             "Valor"});
-                table7.AddRow(new string[] {
+                table13.AddRow(new string[] {
                             "name",
                             "Joao da Silva"});
-                table7.AddRow(new string[] {
+                table13.AddRow(new string[] {
                             "cpfCnpj",
                             "12345678901"});
 #line 77
-    testRunner.Given("que eu tenho os seguintes dados do cliente:", ((string)(null)), table7, "Dado ");
+    testRunner.Given("que eu tenho os seguintes dados do cliente:", ((string)(null)), table13, "Dado ");
 #line hidden
 #line 81
     testRunner.And("o valor da cobranca e 0", ((string)(null)), ((TechTalk.SpecFlow.Table)(null)), "E ");
@@ -472,17 +472,17 @@ namespace FastPixBff.Specs.Features
 #line 7
   this.FeatureBackground();
 #line hidden
-                TechTalk.SpecFlow.Table table8 = new TechTalk.SpecFlow.Table(new string[] {
+                TechTalk.SpecFlow.Table table14 = new TechTalk.SpecFlow.Table(new string[] {
                             "Campo",
                             "Valor"});
-                table8.AddRow(new string[] {
+                table14.AddRow(new string[] {
                             "name",
                             "Joao da Silva"});
-                table8.AddRow(new string[] {
+                table14.AddRow(new string[] {
                             "cpfCnpj",
                             "12345678901"});
 #line 87
-    testRunner.Given("que eu tenho os seguintes dados do cliente:", ((string)(null)), table8, "Dado ");
+    testRunner.Given("que eu tenho os seguintes dados do cliente:", ((string)(null)), table14, "Dado ");
 #line hidden
 #line 91
     testRunner.And("o valor da cobranca e -50.00", ((string)(null)), ((TechTalk.SpecFlow.Table)(null)), "E ");
@@ -521,20 +521,20 @@ namespace FastPixBff.Specs.Features
 #line 7
   this.FeatureBackground();
 #line hidden
-                TechTalk.SpecFlow.Table table9 = new TechTalk.SpecFlow.Table(new string[] {
+                TechTalk.SpecFlow.Table table15 = new TechTalk.SpecFlow.Table(new string[] {
                             "Campo",
                             "Valor"});
-                table9.AddRow(new string[] {
+                table15.AddRow(new string[] {
                             "name",
                             "Empresa XPTO Ltda"});
-                table9.AddRow(new string[] {
+                table15.AddRow(new string[] {
                             "cpfCnpj",
                             "12345678000199"});
-                table9.AddRow(new string[] {
+                table15.AddRow(new string[] {
                             "email",
                             "contato@empresa.com.br"});
 #line 97
-    testRunner.Given("que eu tenho os seguintes dados do cliente:", ((string)(null)), table9, "Dado ");
+    testRunner.Given("que eu tenho os seguintes dados do cliente:", ((string)(null)), table15, "Dado ");
 #line hidden
 #line 102
     testRunner.And("o valor da cobranca e 5000.00", ((string)(null)), ((TechTalk.SpecFlow.Table)(null)), "E ");
