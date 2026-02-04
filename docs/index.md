@@ -22,17 +22,28 @@ dotnet run --project FastPixBff
 
 Base URL local: `http://localhost:5180`
 
-## Executar stack completa (API + Docs + Web)
+## Executar stack completa (Tilt - recomendado)
+
+```bash
+tilt up
+```
+
+Dashboard: `http://localhost:10350`
+
+URLs:
+
+- API + Swagger: `http://localhost:7000/docs`
+- Web (Nuxt Admin): `http://localhost:3000`
+- Docs: `http://localhost:8000`
+
+Testes (newman, specs, k6) sao disparados manualmente pelo dashboard do Tilt.
+
+### Alternativa sem Tilt
 
 ```bash
 cd infra/dev
 docker compose up --build
 ```
-
-URLs:
-- API: `http://localhost:${APP_PORT}`
-- Docs: `http://localhost:${DOCS_PORT}`
-- Web (Nuxt Admin): `http://localhost:${WEB_PORT}`
 
 ## Como navegar
 

@@ -1,6 +1,35 @@
 # Infra - FastPix BFF
 
-## Dev
+## Dev (Tilt - recomendado)
+
+O ambiente de desenvolvimento usa **Tilt** como orquestrador sobre Docker Compose.
+O Tilt oferece dashboard visual, controle de dependencias entre servicos e trigger manual de testes.
+
+```bash
+# Na raiz do projeto
+tilt up
+```
+
+Dashboard: http://localhost:10350
+
+| Servico   | URL                          | Label    |
+|-----------|------------------------------|----------|
+| API       | http://localhost:7000/docs    | backend  |
+| Web       | http://localhost:3000         | frontend |
+| Docs      | http://localhost:8000         | docs     |
+| DB        | localhost:1433               | infra    |
+| Newman    | (trigger manual no dashboard)| tests    |
+| Specs     | (trigger manual no dashboard)| tests    |
+| Load test | (trigger manual no dashboard)| tests    |
+
+Para derrubar:
+```bash
+tilt down
+```
+
+### Dev (Docker Compose direto)
+
+Alternativa sem Tilt:
 
 ```bash
 cd infra/dev
@@ -14,11 +43,7 @@ Web (Nuxt): http://localhost:${WEB_PORT}
 ### Hot reload no container (dev)
 
 O compose do dev usa override com `dotnet watch` e volume do codigo.
-
-```bash
-cd infra/dev
-docker compose up --build
-```
+O Tilt carrega ambos os compose files automaticamente, entao hot reload funciona sem configuracao extra.
 
 Se estiver no Windows, o watcher funciona melhor com polling:
 
@@ -26,7 +51,7 @@ Se estiver no Windows, o watcher funciona melhor com polling:
 DOTNET_USE_POLLING_FILE_WATCHER=1
 ```
 
-Para rodar testes em containers:
+Para rodar testes em containers (sem Tilt):
 ```bash
 docker compose --profile tests up --build --abort-on-container-exit
 ```

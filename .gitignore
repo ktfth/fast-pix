@@ -31,3 +31,6 @@ yarn-error.log*
 
 # Infra env files
 infra/**/.env
+
+# Tilt personal settings
+.tilt-settings.json

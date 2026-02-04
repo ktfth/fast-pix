@@ -14,9 +14,48 @@ O FastPix BFF e uma API em ASP.NET Core que centraliza a criacao e consulta de c
 ## Arquitetura
 
 ```
-Clientes -> FastPix BFF -> Asaas API
-                 |
-                 +-> SQL Server
+                        ┌─────────────────────────────────────────────┐
+                        │             Tilt (orquestrador)             │
+                        │         http://localhost:10350              │
+                        └────┬────────┬────────┬────────┬────────┬───┘
+                             │        │        │        │        │
+                   ┌─────────▼──┐ ┌───▼────┐ ┌─▼─────┐ ┌▼─────┐ ┌▼──────┐
+                   │  SQL Server │ │  API   │ │  Web  │ │ Docs │ │ Tests │
+                   │  :1433      │ │ :7000  │ │ :3000 │ │ :8000│ │manual │
+                   └─────────────┘ └───┬────┘ └───────┘ └──────┘ └───────┘
+                                       │                          newman
+                                       ├──► Asaas API             specs
+                                       ├──► Belvo API             k6
+                                       └──► SQL Server
+```
+
+### Infraestrutura local
+
+O ambiente de desenvolvimento usa **Tilt** como orquestrador sobre Docker Compose.
+O Tilt oferece dashboard visual, controle de dependencias e trigger manual de testes.
+
+| Servico  | Porta | Label    | Descricao                          |
+|----------|-------|----------|------------------------------------|
+| db       | 1433  | infra    | SQL Server 2022                    |
+| api      | 7000  | backend  | ASP.NET Core 10.0 com hot reload   |
+| web      | 3000  | frontend | Nuxt 4 dev server                  |
+| docs     | 8000  | docs     | MkDocs com Material theme          |
+| newman   | -     | tests    | Testes API (trigger manual)        |
+| specs    | -     | tests    | Testes BDD SpecFlow (trigger manual)|
+| load-test| -     | tests    | k6 via PowerShell (trigger manual) |
+
+Iniciar o ambiente:
+
+```bash
+tilt up
+```
+
+Dashboard: `http://localhost:10350`
+
+Derrubar tudo:
+
+```bash
+tilt down
 ```
 
 ### Componentes principais

@@ -6,6 +6,22 @@ Este documento descreve como testar a API FastPix BFF usando diferentes ferramen
 
 ---
 
+## Executar testes via Tilt (recomendado)
+
+Com o Tilt rodando (`tilt up`), os testes são disparados manualmente pelo dashboard em `http://localhost:10350`.
+
+Os recursos de teste ficam agrupados na label **tests** e não iniciam automaticamente:
+
+| Recurso   | O que executa                         |
+|-----------|---------------------------------------|
+| newman    | Fluxo completo E2E (Postman/Newman)   |
+| specs     | Testes BDD (SpecFlow)                 |
+| load-test | Teste de carga k6 via PowerShell      |
+
+Para disparar: clique no recurso desejado no dashboard do Tilt e pressione o botao de trigger.
+
+---
+
 ## Estrutura de Testes
 
 ```
