@@ -5,18 +5,98 @@ using Microsoft.EntityFrameworkCore;
 
 namespace FastPixBff.Services;
 
+/// <summary>
+/// Interface para serviço de gerenciamento de cobranças.
+/// Fornece métodos para criar, consultar e atualizar cobranças PIX.
+/// </summary>
 public interface IChargeService
 {
+    /// <summary>
+    /// Cria uma nova cobrança PIX no sistema.
+    /// Verifica idempotência, cria/busca subscriber e integra com Asaas.
+    /// </summary>
+    /// <param name="request">Dados da cobrança (pagador, valor, descrição).</param>
+    /// <param name="clientId">ID do cliente da API que está criando a cobrança.</param>
+    /// <param name="ipAddress">Endereço IP de origem da requisição.</param>
+    /// <param name="ct">Token de cancelamento.</param>
+    /// <returns>Cobrança criada com todos os dados incluindo QR Code PIX.</returns>
+    /// <exception cref="AsaasException">Quando ocorre erro na API da Asaas.</exception>
     Task<Charge> CreateChargeAsync(PixChargeRequest request, string? clientId, string? ipAddress, CancellationToken ct = default);
+
+    /// <summary>
+    /// Busca uma cobrança pelo seu ID interno (GUID).
+    /// </summary>
+    /// <param name="id">ID da cobrança.</param>
+    /// <param name="ct">Token de cancelamento.</param>
+    /// <returns>Cobrança encontrada ou null se não existir.</returns>
     Task<Charge?> GetChargeByIdAsync(Guid id, CancellationToken ct = default);
+
+    /// <summary>
+    /// Busca uma cobrança pelo ID do pagamento na Asaas.
+    /// </summary>
+    /// <param name="asaasPaymentId">ID do payment na API Asaas.</param>
+    /// <param name="ct">Token de cancelamento.</param>
+    /// <returns>Cobrança encontrada ou null se não existir.</returns>
     Task<Charge?> GetChargeByAsaasIdAsync(string asaasPaymentId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Busca uma cobrança pela referência externa fornecida na criação.
+    /// Utilizado para verificar idempotência.
+    /// </summary>
+    /// <param name="externalReference">Referência externa única.</param>
+    /// <param name="ct">Token de cancelamento.</param>
+    /// <returns>Cobrança encontrada ou null se não existir.</returns>
     Task<Charge?> GetChargeByExternalReferenceAsync(string externalReference, CancellationToken ct = default);
+
+    /// <summary>
+    /// Lista cobranças de um assinante específico com paginação.
+    /// </summary>
+    /// <param name="subscriberId">ID do assinante.</param>
+    /// <param name="page">Número da página (padrão: 1).</param>
+    /// <param name="pageSize">Tamanho da página (padrão: 20).</param>
+    /// <param name="ct">Token de cancelamento.</param>
+    /// <returns>Lista de cobranças do assinante.</returns>
     Task<IReadOnlyList<Charge>> GetChargesBySubscriberAsync(Guid subscriberId, int page = 1, int pageSize = 20, CancellationToken ct = default);
+
+    /// <summary>
+    /// Atualiza o status de uma cobrança baseado em notificação webhook ou consulta.
+    /// </summary>
+    /// <param name="asaasPaymentId">ID do payment na Asaas.</param>
+    /// <param name="newStatus">Novo status da cobrança.</param>
+    /// <param name="source">Origem da atualização (webhook, polling, etc).</param>
+    /// <param name="paidAt">Data/hora do pagamento (se aplicável).</param>
+    /// <param name="ct">Token de cancelamento.</param>
+    /// <exception cref="InvalidOperationException">Quando cobrança não é encontrada.</exception>
     Task UpdateChargeStatusAsync(string asaasPaymentId, ChargeStatus newStatus, string source, DateTime? paidAt = null, CancellationToken ct = default);
+
+    /// <summary>
+    /// Lista cobranças com paginação e filtros opcionais.
+    /// </summary>
+    /// <param name="page">Número da página (padrão: 1).</param>
+    /// <param name="pageSize">Tamanho da página (padrão: 20).</param>
+    /// <param name="status">Filtro por status (opcional).</param>
+    /// <param name="fromDate">Data inicial para filtro (opcional).</param>
+    /// <param name="toDate">Data final para filtro (opcional).</param>
+    /// <param name="ct">Token de cancelamento.</param>
+    /// <returns>Tupla com lista de cobranças e contagem total.</returns>
     Task<(IReadOnlyList<Charge> Items, int TotalCount)> ListChargesAsync(int page = 1, int pageSize = 20, ChargeStatus? status = null, DateTime? fromDate = null, DateTime? toDate = null, CancellationToken ct = default);
+
+    /// <summary>
+    /// Obtém estatísticas das cobranças do dia atual.
+    /// </summary>
+    /// <param name="ct">Token de cancelamento.</param>
+    /// <returns>Estatísticas com contagens e valores totais.</returns>
     Task<ChargeStats> GetStatsAsync(CancellationToken ct = default);
 }
 
+/// <summary>
+/// Estatísticas de cobranças do dia.
+/// </summary>
+/// <param name="TotalToday">Total de cobranças criadas hoje.</param>
+/// <param name="PendingCount">Quantidade de cobranças pendentes.</param>
+/// <param name="ReceivedCount">Quantidade de cobranças recebidas/pagas.</param>
+/// <param name="TotalAmountToday">Valor total cobrado hoje.</param>
+/// <param name="TotalAmountReceived">Valor total recebido hoje.</param>
 public sealed record ChargeStats(
     int TotalToday,
     int PendingCount,
@@ -24,6 +104,10 @@ public sealed record ChargeStats(
     decimal TotalAmountToday,
     decimal TotalAmountReceived);
 
+/// <summary>
+/// Implementação do serviço de gerenciamento de cobranças.
+/// Coordena operações entre banco de dados e API da Asaas.
+/// </summary>
 public sealed class ChargeService : IChargeService
 {
     private readonly FastPixDbContext _db;

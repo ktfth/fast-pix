@@ -5,11 +5,27 @@ using FastPixBff.Models;
 
 namespace FastPixBff.Services;
 
+/// <summary>
+/// Interface para serviço de Open Finance (validação de capacidade financeira).
+/// Integra com provedor de Open Banking para verificar saldo agregado.
+/// </summary>
 public interface IOpenFinanceService
 {
+    /// <summary>
+    /// Valida se um usuário tem capacidade financeira para um valor solicitado.
+    /// Consulta saldo agregado através do Open Finance (Belvo) e compara com valor declarado.
+    /// </summary>
+    /// <param name="request">Dados da validação (linkId, valor solicitado, período).</param>
+    /// <param name="ct">Token de cancelamento.</param>
+    /// <returns>Resposta com decisão (aprovado/rejeitado) e detalhes do saldo.</returns>
+    /// <exception cref="BelvoException">Quando ocorre erro na integração com Belvo.</exception>
     Task<OpenFinanceCapacityResponse> ValidateCapacityAsync(OpenFinanceCapacityRequest request, CancellationToken ct = default);
 }
 
+/// <summary>
+/// Implementação do serviço Open Finance usando Belvo como provedor.
+/// Consulta saldo agregado de contas bancárias para validar capacidade financeira.
+/// </summary>
 public sealed class BelvoService(HttpClient http, IConfiguration config) : IOpenFinanceService
 {
     public async Task<OpenFinanceCapacityResponse> ValidateCapacityAsync(OpenFinanceCapacityRequest request, CancellationToken ct = default)
@@ -35,6 +51,13 @@ public sealed class BelvoService(HttpClient http, IConfiguration config) : IOpen
             request.LinkId);
     }
 
+    /// <summary>
+    /// Consulta saldo disponível agregado de todas as contas do link.
+    /// </summary>
+    /// <param name="request">Dados da consulta.</param>
+    /// <param name="ct">Token de cancelamento.</param>
+    /// <returns>Valor total disponível em todas as contas.</returns>
+    /// <exception cref="BelvoException">Quando ocorre erro na API do Belvo.</exception>
     private async Task<decimal> GetAvailableBalanceAsync(OpenFinanceCapacityRequest request, CancellationToken ct)
     {
         var payload = new Dictionary<string, object?>
@@ -65,6 +88,9 @@ public sealed class BelvoService(HttpClient http, IConfiguration config) : IOpen
         return SumBalances(root);
     }
 
+    /// <summary>
+    /// Soma os saldos de um array JSON ou objeto com propriedades results/data.
+    /// </summary>
     private static decimal SumBalances(JsonElement root)
     {
         if (root.ValueKind == JsonValueKind.Array)
@@ -81,6 +107,9 @@ public sealed class BelvoService(HttpClient http, IConfiguration config) : IOpen
         return 0m;
     }
 
+    /// <summary>
+    /// Soma saldos de um array JSON iterando cada elemento.
+    /// </summary>
     private static decimal SumArray(JsonElement array)
     {
         decimal total = 0m;
@@ -89,6 +118,10 @@ public sealed class BelvoService(HttpClient http, IConfiguration config) : IOpen
         return total;
     }
 
+    /// <summary>
+    /// Extrai valor do saldo de um elemento JSON de conta.
+    /// Tenta múltiplas propriedades padrão (balance.available, available, current, amount).
+    /// </summary>
     private static decimal ExtractBalance(JsonElement item)
     {
         if (item.ValueKind != JsonValueKind.Object)
@@ -115,6 +148,9 @@ public sealed class BelvoService(HttpClient http, IConfiguration config) : IOpen
         return 0m;
     }
 
+    /// <summary>
+    /// Tenta obter um valor decimal de uma propriedade JSON.
+    /// </summary>
     private static bool TryGetDecimal(JsonElement element, string property, out decimal value)
     {
         value = 0m;
@@ -124,7 +160,13 @@ public sealed class BelvoService(HttpClient http, IConfiguration config) : IOpen
     }
 }
 
+/// <summary>
+/// Exceção lançada quando ocorre erro na comunicação com a API do Belvo.
+/// </summary>
 public sealed class BelvoException(string message, HttpStatusCode statusCode) : Exception(message)
 {
+    /// <summary>
+    /// Código de status HTTP retornado pela API.
+    /// </summary>
     public HttpStatusCode StatusCode { get; } = statusCode;
 }
