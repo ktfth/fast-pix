@@ -17,6 +17,19 @@ dc_resource('db',
   labels=['infra']
 )
 
+dc_resource('keycloak',
+  labels=['infra'],
+  links=[link('http://localhost:8081', 'Keycloak')]
+)
+
+dc_resource('kong',
+  labels=['infra'],
+  links=[
+    link('http://localhost:8002', 'Kong Proxy'),
+    link('http://localhost:8003', 'Kong Admin')
+  ]
+)
+
 # --- Observability ---
 
 dc_resource('jaeger',
@@ -39,7 +52,7 @@ dc_resource('grafana',
 
 dc_resource('api',
   labels=['backend'],
-  resource_deps=['db', 'jaeger'],
+  resource_deps=['db', 'jaeger', 'keycloak'],
   links=[
     link('http://localhost:7000/docs', 'Swagger'),
   ]
@@ -49,7 +62,7 @@ dc_resource('api',
 
 dc_resource('web',
   labels=['frontend'],
-  resource_deps=['api'],
+  resource_deps=['api', 'kong', 'keycloak'],
   links=[
     link('http://localhost:3000', 'Nuxt App'),
   ]

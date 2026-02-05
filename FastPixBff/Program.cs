@@ -1,14 +1,17 @@
 using System.Globalization;
 using System.IO.Compression;
+using System.IdentityModel.Tokens.Jwt;
 using System.Net.Http.Headers;
 using System.Security.Claims;
 using System.Text;
+using System.Text.Json;
 using System.Threading.RateLimiting;
 using FastPixBff.Auth;
 using FastPixBff.Data;
 using FastPixBff.Entities;
 using FastPixBff.Models;
 using FastPixBff.Services;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Diagnostics;
@@ -40,9 +43,13 @@ builder.WebHost.ConfigureKestrel(k =>
     k.Limits.RequestHeadersTimeout = TimeSpan.FromSeconds(30);
 });
 
-// ===== JWT AUTHENTICATION =====
+// ===== AUTHENTICATION (JWT + KEYCLOAK + API KEY) =====
 var jwtSettings = builder.Configuration.GetSection(JwtSettings.SectionName).Get<JwtSettings>()
     ?? new JwtSettings();
+var keycloakSettings = builder.Configuration.GetSection(KeycloakSettings.SectionName).Get<KeycloakSettings>()
+    ?? new KeycloakSettings();
+var apiKeySettings = builder.Configuration.GetSection(ApiKeySettings.SectionName).Get<ApiKeySettings>()
+    ?? new ApiKeySettings();
 
 if (string.IsNullOrWhiteSpace(jwtSettings.Secret) || jwtSettings.Secret.Length < 32)
 {
@@ -50,11 +57,44 @@ if (string.IsNullOrWhiteSpace(jwtSettings.Secret) || jwtSettings.Secret.Length <
 }
 
 builder.Services.Configure<JwtSettings>(builder.Configuration.GetSection(JwtSettings.SectionName));
+builder.Services.Configure<KeycloakSettings>(builder.Configuration.GetSection(KeycloakSettings.SectionName));
+builder.Services.Configure<ApiKeySettings>(builder.Configuration.GetSection(ApiKeySettings.SectionName));
 builder.Services.Configure<AuthSeedOptions>(builder.Configuration.GetSection(AuthSeedOptions.SectionName));
 builder.Services.AddSingleton<ITokenService, TokenService>();
 
-builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
-    .AddJwtBearer(options =>
+builder.Services.AddAuthentication(options =>
+    {
+        options.DefaultScheme = "smart";
+    })
+    .AddPolicyScheme("smart", "API Key ou JWT", options =>
+    {
+        options.ForwardDefaultSelector = context =>
+        {
+            if (!string.IsNullOrWhiteSpace(apiKeySettings.HeaderName) &&
+                context.Request.Headers.ContainsKey(apiKeySettings.HeaderName))
+            {
+                return "api-key";
+            }
+
+            var authHeader = context.Request.Headers.Authorization.ToString();
+            if (!string.IsNullOrWhiteSpace(authHeader) &&
+                authHeader.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
+            {
+                var token = authHeader["Bearer ".Length..].Trim();
+                var issuer = TryGetIssuer(token);
+                if (!string.IsNullOrWhiteSpace(keycloakSettings.Authority) &&
+                    issuer is not null &&
+                    IsKeycloakIssuer(issuer, keycloakSettings))
+                {
+                    return "keycloak";
+                }
+            }
+
+            return "internal-jwt";
+        };
+    })
+    .AddScheme<AuthenticationSchemeOptions, ApiKeyAuthenticationHandler>("api-key", _ => { })
+    .AddJwtBearer("internal-jwt", options =>
     {
         options.TokenValidationParameters = new TokenValidationParameters
         {
@@ -68,12 +108,41 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             ClockSkew = TimeSpan.Zero,
             NameClaimType = ClaimTypes.NameIdentifier
         };
+    })
+    .AddJwtBearer("keycloak", options =>
+    {
+        if (!string.IsNullOrWhiteSpace(keycloakSettings.Authority))
+        {
+            options.Authority = keycloakSettings.Authority;
+        }
+
+        if (!string.IsNullOrWhiteSpace(keycloakSettings.Audience))
+        {
+            options.Audience = keycloakSettings.Audience;
+        }
+
+        options.RequireHttpsMetadata = keycloakSettings.RequireHttpsMetadata;
+        var validIssuers = BuildValidIssuers(keycloakSettings).ToArray();
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuer = true,
+            ValidateAudience = !string.IsNullOrWhiteSpace(keycloakSettings.Audience),
+            ValidateLifetime = true,
+            ValidateIssuerSigningKey = true,
+            ValidIssuer = keycloakSettings.Authority,
+            ValidIssuers = validIssuers.Length > 0 ? validIssuers : null,
+            ValidAudience = keycloakSettings.Audience,
+            ClockSkew = TimeSpan.Zero,
+            NameClaimType = "sub"
+        };
     });
 
 builder.Services.AddAuthorization(options =>
 {
-    options.AddPolicy("charges:read", policy => policy.RequireClaim("scope", "charges:read", "charges:write", "charges:*"));
-    options.AddPolicy("charges:write", policy => policy.RequireClaim("scope", "charges:write", "charges:*"));
+    options.AddPolicy("charges:read", policy =>
+        policy.RequireAssertion(ctx => HasAccess(ctx.User, "charges:read", "charges:write", "charges:*")));
+    options.AddPolicy("charges:write", policy =>
+        policy.RequireAssertion(ctx => HasAccess(ctx.User, "charges:write", "charges:*")));
     options.FallbackPolicy = new AuthorizationPolicyBuilder()
         .RequireAuthenticatedUser()
         .Build();
@@ -444,7 +513,9 @@ app.MapPost("/api/charges/pix", [Authorize(Policy = "charges:write")] async (
     if (errors.Count > 0)
         return Results.ValidationProblem(errors);
 
-    var clientId = ctx.User.FindFirstValue(ClaimTypes.NameIdentifier);
+    var clientId = ctx.User.FindFirstValue(ClaimTypes.NameIdentifier)
+        ?? ctx.User.FindFirstValue("sub")
+        ?? ctx.User.FindFirstValue(ClaimTypes.Name);
     var ipAddress = ctx.Connection.RemoteIpAddress?.ToString();
 
     try
@@ -762,6 +833,134 @@ static bool IsTransientDbStartup(SqlException ex)
     // 1801: database already exists (race no bootstrap)
     var transientNumbers = new HashSet<int> { 4060, 18456, 53, 233, 258, 1801 };
     return transientNumbers.Contains(ex.Number);
+}
+
+static string? TryGetIssuer(string token)
+{
+    try
+    {
+        var jwt = new JwtSecurityTokenHandler().ReadJwtToken(token);
+        return jwt.Issuer;
+    }
+    catch
+    {
+        return null;
+    }
+}
+
+static IEnumerable<string> BuildValidIssuers(KeycloakSettings settings)
+{
+    var issuers = new List<string>();
+    if (!string.IsNullOrWhiteSpace(settings.Authority))
+    {
+        issuers.Add(settings.Authority.Trim());
+    }
+
+    if (!string.IsNullOrWhiteSpace(settings.AdditionalIssuers))
+    {
+        issuers.AddRange(settings.AdditionalIssuers
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+    }
+
+    return issuers.Distinct(StringComparer.OrdinalIgnoreCase);
+}
+
+static bool IsKeycloakIssuer(string issuer, KeycloakSettings settings)
+{
+    if (string.IsNullOrWhiteSpace(issuer) || string.IsNullOrWhiteSpace(settings.Authority))
+    {
+        return false;
+    }
+
+    if (issuer.StartsWith(settings.Authority, StringComparison.OrdinalIgnoreCase))
+    {
+        return true;
+    }
+
+    var realm = GetRealmFromAuthority(settings.Authority);
+    return !string.IsNullOrWhiteSpace(realm) &&
+           issuer.Contains($"/realms/{realm}", StringComparison.OrdinalIgnoreCase);
+}
+
+static string? GetRealmFromAuthority(string authority)
+{
+    var marker = "/realms/";
+    var index = authority.IndexOf(marker, StringComparison.OrdinalIgnoreCase);
+    if (index < 0) return null;
+    return authority[(index + marker.Length)..].TrimEnd('/');
+}
+
+static bool HasAccess(ClaimsPrincipal user, params string[] allowedScopes)
+{
+    var allowed = new HashSet<string>(allowedScopes, StringComparer.OrdinalIgnoreCase);
+
+    foreach (var claim in user.Claims.Where(c => c.Type is "scope" or "scp"))
+    {
+        foreach (var scope in claim.Value.Split(' ', ',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            if (allowed.Contains(scope))
+            {
+                return true;
+            }
+        }
+    }
+
+    foreach (var claim in user.Claims.Where(c => c.Type is ClaimTypes.Role or "roles"))
+    {
+        if (allowed.Contains(claim.Value))
+        {
+            return true;
+        }
+    }
+
+    var realmAccess = user.Claims.FirstOrDefault(c => c.Type == "realm_access")?.Value;
+    if (!string.IsNullOrWhiteSpace(realmAccess))
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(realmAccess);
+            if (doc.RootElement.TryGetProperty("roles", out var roles) && roles.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var role in roles.EnumerateArray())
+                {
+                    if (role.ValueKind == JsonValueKind.String && allowed.Contains(role.GetString() ?? string.Empty))
+                    {
+                        return true;
+                    }
+                }
+            }
+        }
+        catch
+        {
+        }
+    }
+
+    var resourceAccess = user.Claims.FirstOrDefault(c => c.Type == "resource_access")?.Value;
+    if (!string.IsNullOrWhiteSpace(resourceAccess))
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(resourceAccess);
+            foreach (var resource in doc.RootElement.EnumerateObject())
+            {
+                if (resource.Value.TryGetProperty("roles", out var roles) && roles.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (var role in roles.EnumerateArray())
+                    {
+                        if (role.ValueKind == JsonValueKind.String && allowed.Contains(role.GetString() ?? string.Empty))
+                        {
+                            return true;
+                        }
+                    }
+                }
+            }
+        }
+        catch
+        {
+        }
+    }
+
+    return false;
 }
 
 public partial class Program { }

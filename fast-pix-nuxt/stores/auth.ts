@@ -1,63 +1,79 @@
 import { defineStore } from 'pinia'
-import type { TokenResponse } from '~/types/api'
+import type Keycloak from 'keycloak-js'
 
 interface AuthState {
   token: string | null
-  expiresAt: string | null
+  refreshToken: string | null
+  expiresAt: number | null
   isAuthenticated: boolean
+  isReady: boolean
+  userName: string | null
+  userEmail: string | null
+  subject: string | null
+  keycloak: Keycloak | null
 }
 
 export const useAuthStore = defineStore('auth', {
   state: (): AuthState => ({
     token: null,
+    refreshToken: null,
     expiresAt: null,
     isAuthenticated: false,
+    isReady: false,
+    userName: null,
+    userEmail: null,
+    subject: null,
+    keycloak: null,
   }),
 
   getters: {
     isTokenValid: (state): boolean => {
       if (!state.token || !state.expiresAt) return false
-      return new Date(state.expiresAt) > new Date()
+      return state.expiresAt * 1000 > Date.now() + 1000
     },
   },
 
   actions: {
-    setToken(tokenResponse: TokenResponse) {
-      this.token = tokenResponse.accessToken
-      const expiresAt = new Date()
-      expiresAt.setSeconds(expiresAt.getSeconds() + tokenResponse.expiresIn - 60)
-      this.expiresAt = expiresAt.toISOString()
-      this.isAuthenticated = true
+    setKeycloak(keycloak: Keycloak, authenticated: boolean) {
+      this.keycloak = keycloak
+      this.isReady = true
+      this.syncFromKeycloak(authenticated)
+    },
 
-      // Salvar no localStorage
-      if (process.client) {
-        localStorage.setItem('authToken', this.token)
-        localStorage.setItem('authExpiresAt', this.expiresAt)
+    syncFromKeycloak(authenticated?: boolean) {
+      if (!this.keycloak) return
+
+      const tokenParsed = this.keycloak.tokenParsed as Record<string, any> | undefined
+      this.token = this.keycloak.token ?? null
+      this.refreshToken = this.keycloak.refreshToken ?? null
+      this.expiresAt = tokenParsed?.exp ?? null
+      this.isAuthenticated = authenticated ?? !!this.keycloak.authenticated
+      this.userName = tokenParsed?.preferred_username ?? tokenParsed?.name ?? null
+      this.userEmail = tokenParsed?.email ?? null
+      this.subject = tokenParsed?.sub ?? null
+    },
+
+    async ensureFreshToken(minValiditySeconds: number = 30): Promise<boolean> {
+      if (!this.keycloak) return false
+
+      try {
+        await this.keycloak.updateToken(minValiditySeconds)
+        this.syncFromKeycloak()
+        return true
+      } catch (error) {
+        this.clear()
+        return false
       }
     },
 
-    loadFromStorage() {
-      if (process.client) {
-        const token = localStorage.getItem('authToken')
-        const expiresAt = localStorage.getItem('authExpiresAt')
-
-        if (token && expiresAt) {
-          this.token = token
-          this.expiresAt = expiresAt
-          this.isAuthenticated = this.isTokenValid
-        }
-      }
-    },
-
-    logout() {
+    clear() {
       this.token = null
+      this.refreshToken = null
       this.expiresAt = null
       this.isAuthenticated = false
-
-      if (process.client) {
-        localStorage.removeItem('authToken')
-        localStorage.removeItem('authExpiresAt')
-      }
+      this.userName = null
+      this.userEmail = null
+      this.subject = null
     },
   },
 })

@@ -16,9 +16,32 @@ Para validar webhooks, configure tambem o token do webhook:
 setx Asaas__WebhookToken "SEU_TOKEN_WEBHOOK"
 ```
 
-### Autenticacao JWT
+## Autenticacao
 
-Configure o JWT (minimo 32 caracteres no secret):
+### Keycloak (recomendado)
+
+Configure a autoridade e audience do Keycloak:
+
+```
+setx Keycloak__Authority "http://keycloak:8080/realms/fastpix"
+setx Keycloak__Audience ""  # opcional (audience)
+setx Keycloak__RequireHttpsMetadata "false"
+```
+
+Os escopos/roles esperados sao `charges:read` e `charges:write` (ou `charges:*`).
+
+### Chave de consumo interna (API Key)
+
+Para uso interno via Kong:
+
+```
+setx ApiKey__HeaderName "x-consumer-key"
+setx ApiKey__InternalKey "fastpix-internal-key"
+```
+
+### JWT interno (legado)
+
+Se precisar emitir token pela API (`/auth/token`):
 
 ```
 setx Jwt__Secret "SUA_CHAVE_SUPER_SECRETA_COM_32_CHARS"
@@ -38,7 +61,7 @@ setx Auth__Clients__0__Scopes "charges:read,charges:write"
 
 ## Endpoints
 
-- `POST /auth/token`
+- `POST /auth/token` (interno/legado)
 - `POST /api/charges/pix`
 - `GET /api/charges/{paymentId}`
 - `GET /api/charges/list`
@@ -48,16 +71,15 @@ setx Auth__Clients__0__Scopes "charges:read,charges:write"
 - `GET /health`
 - Swagger UI: `GET /docs`
 
+## Kong (gateway)
+
+- Externo: `/api`, `/webhooks`, `/health`
+- Interno: `/internal/*` (exige `x-consumer-key`)
+
 ## Exemplo de cobranca Pix
 
 ```
-curl -X POST http://localhost:5180/auth/token ^
-  -H "Content-Type: application/json" ^
-  -d "{\"clientId\":\"seu-cliente\",\"clientSecret\":\"seu-segredo\"}"
-```
-
-```
-curl -X POST http://localhost:5180/api/charges/pix ^
+curl -X POST http://localhost:8002/api/charges/pix ^
   -H "Content-Type: application/json" ^
   -H "Authorization: Bearer SEU_TOKEN" ^
   -d "{\"name\":\"Maria Silva\",\"cpfCnpj\":\"12345678900\",\"email\":\"maria@email.com\",\"mobilePhone\":\"11999999999\",\"amount\":25.90,\"description\":\"Pedido 123\"}"

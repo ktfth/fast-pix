@@ -19,16 +19,16 @@ O FastPix BFF e uma API em ASP.NET Core que centraliza a criacao e consulta de c
                         │         http://localhost:10350              │
                         └──┬───────┬───────┬───────┬───────┬─────┬───┘
                            │       │       │       │       │     │
-                 ┌─────────▼──┐ ┌──▼───┐ ┌─▼────┐ ┌▼────┐ ┌▼───┐ ┌▼──────┐
-                 │  SQL Server │ │ API  │ │ Web  │ │Docs │ │Test│ │Observ.│
-                 │  :1433      │ │:7000 │ │:3000 │ │:8000│ │man.│ │       │
-                 └─────────────┘ └──┬───┘ └──────┘ └─────┘ └────┘ │Jaeger │
-                                    │                              │:16686 │
-                                    ├──► Asaas API                 │Prom.  │
-                                    ├──► Belvo API                 │:9090  │
-                                    ├──► SQL Server                │Grafana│
-                                    └──► Jaeger (OTLP :4317)       │:3001  │
-                                                                   └───────┘
+           ┌─────────────┐  ┌────────┐  ┌────────┐  ┌──────┐  ┌────┐  ┌────────┐
+           │ SQL Server  │  │  Kong  │  │Web Nuxt│  │Docs  │  │Test│  │Observ. │
+           │ :1433       │  │:8002   │  │:3000   │  │:8000 │  │man.│  │Jaeger  │
+           └─────────────┘  └──┬─────┘  └────────┘  └──────┘  └────┘  │:16686 │
+                               │                                    │Prom.  │
+                               ├──► API (:7000)                     │:9090  │
+                               ├──► Keycloak (:8081)                │Grafana│
+                               ├──► Asaas API                       │:3001  │
+                               ├──► Belvo API                       └────────┘
+                               └──► SQL Server
 ```
 
 ### Infraestrutura local
@@ -39,6 +39,8 @@ O Tilt oferece dashboard visual, controle de dependencias e trigger manual de te
 | Servico    | Porta | Label          | Descricao                          |
 |------------|-------|----------------|------------------------------------|
 | db         | 1433  | infra          | SQL Server 2022                    |
+| kong       | 8002  | infra          | API Gateway (rotas externas/internas) |
+| keycloak   | 8081  | infra          | Identity Provider (SSO)            |
 | api        | 7000  | backend        | ASP.NET Core 10.0 com hot reload   |
 | web        | 3000  | frontend       | Nuxt 4 dev server                  |
 | docs       | 8000  | docs           | MkDocs com Material theme          |
@@ -69,12 +71,12 @@ tilt down
 - **Persistencia:** SQL Server via Entity Framework Core.
 - **Integracao Asaas:** HttpClient com resiliencia e mock opcional.
 - **Integracao Open Finance (Belvo):** HttpClient com autenticacao Basic e mock opcional.
-- **Autenticacao:** JWT com politicas por escopo (`charges:read`, `charges:write`).
+- **Autenticacao:** Keycloak (OIDC) + API Key interna; JWT legado ainda disponivel.
 - **Rate limiting:** limitadores separados para API e webhook.
 
 ## Fluxos principais
 
-1. **Autenticacao:** cliente gera token JWT em `POST /auth/token`.
+1. **Autenticacao:** app redireciona para Keycloak e recebe token OIDC.
 2. **Criacao de cobranca:** `POST /api/charges/pix` cria cobranca e retorna QR Code/payload.
 3. **Consulta:** `GET /api/charges/{id}` retorna status e dados da cobranca.
 4. **Historico:** `GET /api/charges/list` lista cobrancas com paginacao e filtros.
@@ -90,8 +92,10 @@ tilt down
 
 ## Seguranca
 
-- JWT com segredo minimo de 32 caracteres.
-- Politicas por escopo para leitura e escrita.
+- Keycloak como provedor de identidade (SSO).
+- API Key interna validada no Kong (header `x-consumer-key`).
+- JWT legado com segredo minimo de 32 caracteres (uso interno/compatibilidade).
+- Politicas por escopo/roles para leitura e escrita.
 - Webhook com token opcional via header `asaas-access-token`.
 - Headers de seguranca HTTP adicionados globalmente.
 
@@ -117,6 +121,8 @@ Configuracoes principais em `appsettings.json` e variaveis de ambiente:
 
 - `ConnectionStrings__DefaultConnection`
 - `Jwt__Secret`, `Jwt__Issuer`, `Jwt__Audience`
+- `Keycloak__Authority`, `Keycloak__Audience`, `Keycloak__RequireHttpsMetadata`
+- `ApiKey__HeaderName`, `ApiKey__InternalKey`
 - `Asaas__BaseUrl`, `Asaas__AccessToken`, `Asaas__WebhookToken`
 - `Belvo__BaseUrl`, `Belvo__SecretId`, `Belvo__SecretPassword`, `Belvo__UseMock`
 - `RateLimiting__PermitLimit`, `RateLimiting__WebhookPermitLimit`

@@ -1,0 +1,53 @@
+_format_version: "3.0"
+
+services:
+  - name: fastpix-bff
+    url: http://api:8080
+    routes:
+      - name: fastpix-external
+        paths:
+          - /api
+          - /health
+          - /health/live
+          - /health/ready
+          - /webhooks
+        strip_path: false
+        protocols:
+          - http
+        plugins:
+          - name: cors
+            config:
+              origins:
+                - http://localhost:3000
+                - http://127.0.0.1:3000
+                - http://localhost:3001
+                - http://127.0.0.1:3001
+              methods:
+                - GET
+                - POST
+                - PUT
+                - PATCH
+                - DELETE
+                - OPTIONS
+              headers:
+                - Authorization
+                - Content-Type
+                - x-consumer-key
+              credentials: true
+      - name: fastpix-internal
+        paths:
+          - /internal
+        strip_path: true
+        protocols:
+          - http
+        plugins:
+          - name: key-auth
+            config:
+              key_names:
+                - x-consumer-key
+              hide_credentials: true
+
+consumers:
+  - username: internal-fastpix
+    keyauth_credentials:
+      - key: fastpix-internal-key

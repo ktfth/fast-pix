@@ -1,41 +1,49 @@
-import type { 
-  LoginRequest, 
-  TokenResponse,
-  PixChargeRequest,
-  PixChargeResponse,
-  ChargeListResponse,
-  ChargeDetailsResponse,
-  DashboardStats,
-} from '~/types/api'
-
 export const useAuth = () => {
   const authStore = useAuthStore()
-  const config = useRuntimeConfig()
   const router = useRouter()
 
-  const login = async (credentials: LoginRequest): Promise<boolean> => {
-    try {
-      const response = await $fetch<TokenResponse>('/auth/token', {
-        baseURL: config.public.apiBaseUrl,
-        method: 'POST',
-        body: credentials,
-      })
-
-      authStore.setToken(response)
-      return true
-    } catch (error) {
-      console.error('Login failed:', error)
-      return false
-    }
+  const ensureReady = async () => {
+    if (authStore.isReady) return
+    await new Promise<void>((resolve) => {
+      const stop = watch(
+        () => authStore.isReady,
+        (ready) => {
+          if (ready) {
+            stop()
+            resolve()
+          }
+        },
+        { immediate: true }
+      )
+    })
   }
 
-  const logout = () => {
-    authStore.logout()
+  const login = async (): Promise<boolean> => {
+    await ensureReady()
+    if (!authStore.keycloak) return false
+
+    await authStore.keycloak.login({
+      redirectUri: `${window.location.origin}/`,
+    })
+    return true
+  }
+
+  const logout = async () => {
+    const keycloak = authStore.keycloak
+    authStore.clear()
+
+    if (keycloak) {
+      await keycloak.logout({
+        redirectUri: `${window.location.origin}/login`,
+      })
+      return
+    }
+
     router.push('/login')
   }
 
-  const checkAuth = () => {
-    authStore.loadFromStorage()
+  const checkAuth = async (): Promise<boolean> => {
+    await ensureReady()
     return authStore.isTokenValid
   }
 
@@ -43,7 +51,13 @@ export const useAuth = () => {
     login,
     logout,
     checkAuth,
-    isAuthenticated: computed(() => authStore.isAuthenticated),
+    ensureReady,
+    isAuthenticated: computed(() => authStore.isAuthenticated && authStore.isTokenValid),
     token: computed(() => authStore.token),
+    user: computed(() => ({
+      name: authStore.userName,
+      email: authStore.userEmail,
+      subject: authStore.subject,
+    })),
   }
 }

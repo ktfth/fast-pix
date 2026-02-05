@@ -18,4 +18,7 @@ services:
       - ../../fast-pix-nuxt:/app
       - /app/node_modules
     environment:
-      NUXT_PUBLIC_API_BASE_URL: http://localhost:${APP_PORT}
+      NUXT_PUBLIC_API_BASE_URL: http://localhost:${KONG_PROXY_PORT}
+      NUXT_PUBLIC_KEYCLOAK_URL: ${KEYCLOAK_PUBLIC_URL}
+      NUXT_PUBLIC_KEYCLOAK_REALM: ${KEYCLOAK_REALM}
+      NUXT_PUBLIC_KEYCLOAK_CLIENT_ID: ${KEYCLOAK_CLIENT_ID}

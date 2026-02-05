@@ -22,6 +22,12 @@ services:
       Jwt__Secret: ${JWT_SECRET}
       Jwt__Issuer: FastPixBff
       Jwt__Audience: FastPixBff.Clients
+      Keycloak__Authority: ${KEYCLOAK_AUTHORITY}
+      Keycloak__Audience: ${KEYCLOAK_AUDIENCE}
+      Keycloak__RequireHttpsMetadata: ${KEYCLOAK_REQUIRE_HTTPS_METADATA}
+      Keycloak__AdditionalIssuers: ${KEYCLOAK_ADDITIONAL_ISSUERS}
+      ApiKey__HeaderName: ${KONG_API_KEY_HEADER}
+      ApiKey__InternalKey: ${KONG_INTERNAL_API_KEY}
       Asaas__UseMock: ${ASAAS_USE_MOCK}
       Asaas__BaseUrl: ${ASAAS_BASE_URL}
       Asaas__AccessToken: ${ASAAS_ACCESS_TOKEN}
@@ -51,7 +57,10 @@ services:
       context: ../..
       dockerfile: fast-pix-nuxt/Dockerfile
     environment:
-      NUXT_PUBLIC_API_BASE_URL: http://localhost:${APP_PORT}
+      NUXT_PUBLIC_API_BASE_URL: http://localhost:${KONG_PROXY_PORT}
+      NUXT_PUBLIC_KEYCLOAK_URL: ${KEYCLOAK_PUBLIC_URL}
+      NUXT_PUBLIC_KEYCLOAK_REALM: ${KEYCLOAK_REALM}
+      NUXT_PUBLIC_KEYCLOAK_CLIENT_ID: ${KEYCLOAK_CLIENT_ID}
     depends_on:
       - api
     ports:
@@ -110,5 +119,37 @@ services:
     volumes:
       - ./grafana/provisioning:/etc/grafana/provisioning
 
+  keycloak:
+    image: quay.io/keycloak/keycloak:24.0
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KEYCLOAK_ADMIN: ${KEYCLOAK_ADMIN}
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD}
+      KC_HTTP_ENABLED: "true"
+      KC_HOSTNAME_STRICT: "false"
+      KC_PROXY: "edge"
+    volumes:
+      - ./keycloak:/opt/keycloak/data/import
+      - keycloak-data:/opt/keycloak/data
+    ports:
+      - "${KEYCLOAK_PORT}:8080"
+
+  kong:
+    image: kong:3.9
+    environment:
+      KONG_DATABASE: "off"
+      KONG_DECLARATIVE_CONFIG: /etc/kong/kong.yml
+      KONG_PROXY_LISTEN: 0.0.0.0:8000
+      KONG_ADMIN_LISTEN: 0.0.0.0:8001
+      KONG_LOG_LEVEL: info
+    volumes:
+      - ./kong/kong.yml:/etc/kong/kong.yml:ro
+    depends_on:
+      - api
+    ports:
+      - "${KONG_PROXY_PORT}:8000"
+      - "${KONG_ADMIN_PORT}:8001"
+
 volumes:
   mssql-data:
+  keycloak-data:

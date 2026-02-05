@@ -7,8 +7,7 @@
 <script setup lang="ts">
 const auth = useAuth()
 
-// Carrega autenticação do storage ao iniciar
-onMounted(() => {
-  auth.checkAuth()
+onMounted(async () => {
+  await auth.checkAuth()
 })
 </script>

@@ -16,6 +16,9 @@ export default defineNuxtConfig({
   runtimeConfig: {
     public: {
       apiBaseUrl: process.env.NUXT_PUBLIC_API_BASE_URL || 'http://localhost:5180',
+      keycloakUrl: process.env.NUXT_PUBLIC_KEYCLOAK_URL || 'http://localhost:8081',
+      keycloakRealm: process.env.NUXT_PUBLIC_KEYCLOAK_REALM || 'fastpix',
+      keycloakClientId: process.env.NUXT_PUBLIC_KEYCLOAK_CLIENT_ID || 'fastpix-admin',
     }
   },
 

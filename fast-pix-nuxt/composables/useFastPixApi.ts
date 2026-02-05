@@ -19,6 +19,10 @@ export const useFastPixApi = () => {
       'Content-Type': 'application/json',
     }
 
+    if (authStore.isReady) {
+      await authStore.ensureFreshToken()
+    }
+
     if (authStore.token) {
       headers['Authorization'] = `Bearer ${authStore.token}`
     }

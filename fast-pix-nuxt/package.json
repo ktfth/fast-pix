@@ -12,6 +12,7 @@
   "dependencies": {
     "@primeuix/themes": "^2.0.3",
     "axios": "^1.13.4",
+    "keycloak-js": "^24.0.5",
     "nuxt": "^4.3.0",
     "pinia": "^3.0.4",
     "primeicons": "^7.0.0",

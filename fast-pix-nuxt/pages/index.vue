@@ -1,58 +1,77 @@
 <template>
   <div>
-    <div class="flex justify-between items-center mb-6">
-      <h1 class="text-3xl font-bold text-gray-800">Dashboard</h1>
+    <section class="mb-10 rounded-3xl border border-white/60 bg-white/80 p-8 shadow-xl backdrop-blur">
+      <div class="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
+        <div>
+          <p class="text-xs uppercase tracking-[0.3em] text-slate-500">Visao geral</p>
+          <h1 class="text-4xl font-semibold text-slate-900">Dashboard FastPix</h1>
+          <p class="mt-2 text-slate-600">
+            Acompanhe cobrancas Pix em tempo real com autenticacao Keycloak e roteamento seguro pelo Kong.
+          </p>
+        </div>
+        <div class="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-600">
+          <i class="pi pi-shield text-sky-600"></i>
+          Sessao ativa via Keycloak
+        </div>
+      </div>
+    </section>
+
+    <div v-if="stats" class="grid grid-cols-1 gap-4 lg:grid-cols-3">
+      <Card class="stats-card">
+        <template #content>
+          <div class="flex items-center justify-between">
+            <div>
+              <p class="text-sm text-slate-500">Total de Cobrancas</p>
+              <p class="text-3xl font-semibold text-slate-900">{{ stats.totalCharges }}</p>
+              <p class="text-lg text-slate-500 mt-1">{{ formatCurrency(stats.totalAmount) }}</p>
+            </div>
+            <div class="flex h-14 w-14 items-center justify-center rounded-2xl bg-sky-500/10 text-sky-600">
+              <i class="pi pi-chart-line text-3xl"></i>
+            </div>
+          </div>
+        </template>
+      </Card>
+
+      <Card class="stats-card">
+        <template #content>
+          <div class="flex items-center justify-between">
+            <div>
+              <p class="text-sm text-slate-500">Cobrancas Pagas</p>
+              <p class="text-3xl font-semibold text-emerald-600">{{ stats.paidCharges }}</p>
+              <p class="text-lg text-slate-500 mt-1">{{ formatCurrency(stats.paidAmount) }}</p>
+            </div>
+            <div class="flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-500/10 text-emerald-600">
+              <i class="pi pi-check-circle text-3xl"></i>
+            </div>
+          </div>
+        </template>
+      </Card>
+
+      <Card class="stats-card">
+        <template #content>
+          <div class="flex items-center justify-between">
+            <div>
+              <p class="text-sm text-slate-500">Cobrancas Pendentes</p>
+              <p class="text-3xl font-semibold text-amber-500">{{ stats.pendingCharges }}</p>
+              <p class="text-lg text-slate-500 mt-1">{{ formatCurrency(stats.pendingAmount) }}</p>
+            </div>
+            <div class="flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-500/10 text-amber-500">
+              <i class="pi pi-clock text-3xl"></i>
+            </div>
+          </div>
+        </template>
+      </Card>
     </div>
 
-    <!-- Stats Cards -->
-    <div v-if="stats" class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
-      <Card>
-        <template #content>
-          <div class="flex items-center justify-between">
-            <div>
-              <p class="text-gray-600 text-sm mb-1">Total de Cobranças</p>
-              <p class="text-3xl font-bold text-gray-800">{{ stats.totalCharges }}</p>
-              <p class="text-lg text-gray-600 mt-1">{{ formatCurrency(stats.totalAmount) }}</p>
-            </div>
-            <i class="pi pi-chart-line text-4xl text-blue-500"></i>
-          </div>
-        </template>
-      </Card>
-
-      <Card>
-        <template #content>
-          <div class="flex items-center justify-between">
-            <div>
-              <p class="text-gray-600 text-sm mb-1">Cobranças Pagas</p>
-              <p class="text-3xl font-bold text-green-600">{{ stats.paidCharges }}</p>
-              <p class="text-lg text-gray-600 mt-1">{{ formatCurrency(stats.paidAmount) }}</p>
-            </div>
-            <i class="pi pi-check-circle text-4xl text-green-500"></i>
-          </div>
-        </template>
-      </Card>
-
-      <Card>
-        <template #content>
-          <div class="flex items-center justify-between">
-            <div>
-              <p class="text-gray-600 text-sm mb-1">Cobranças Pendentes</p>
-              <p class="text-3xl font-bold text-orange-600">{{ stats.pendingCharges }}</p>
-              <p class="text-lg text-gray-600 mt-1">{{ formatCurrency(stats.pendingAmount) }}</p>
-            </div>
-            <i class="pi pi-clock text-4xl text-orange-500"></i>
-          </div>
-        </template>
-      </Card>
-    </div>
-
-    <!-- Recent Charges -->
-    <Card>
+    <Card class="mt-8">
       <template #header>
-        <div class="flex justify-between items-center p-4">
-          <h2 class="text-xl font-bold">Cobranças Recentes</h2>
-          <Button 
-            label="Ver Todas" 
+        <div class="flex flex-wrap items-center justify-between gap-3 p-4">
+          <div>
+            <h2 class="text-xl font-semibold">Cobrancas Recentes</h2>
+            <p class="text-sm text-slate-500">Ultimas movimentacoes no FastPix</p>
+          </div>
+          <Button
+            label="Ver Todas"
             icon="pi pi-arrow-right"
             text
             @click="router.push('/charges')"
@@ -61,9 +80,9 @@
       </template>
 
       <template #content>
-        <DataTable 
+        <DataTable
           v-if="recentCharges && recentCharges.length > 0"
-          :value="recentCharges" 
+          :value="recentCharges"
           stripedRows
           :loading="loading"
         >
@@ -80,8 +99,8 @@
           </Column>
           <Column field="status" header="Status">
             <template #body="{ data }">
-              <Badge 
-                :value="getStatusLabel(data.status)" 
+              <Badge
+                :value="getStatusLabel(data.status)"
                 :severity="getStatusSeverity(data.status)"
               />
             </template>
@@ -91,11 +110,11 @@
               {{ formatDate(data.createdAt) }}
             </template>
           </Column>
-          <Column header="Ações">
+          <Column header="Acoes">
             <template #body="{ data }">
-              <Button 
-                icon="pi pi-eye" 
-                text 
+              <Button
+                icon="pi pi-eye"
+                text
                 rounded
                 severity="info"
                 @click="router.push(`/charges/${data.id}`)"
@@ -104,9 +123,9 @@
           </Column>
         </DataTable>
 
-        <div v-else-if="!loading" class="text-center py-8 text-gray-500">
+        <div v-else-if="!loading" class="text-center py-10 text-slate-500">
           <i class="pi pi-inbox text-4xl mb-3 block"></i>
-          <p>Nenhuma cobrança encontrada</p>
+          <p>Nenhuma cobranca encontrada</p>
         </div>
       </template>
     </Card>
@@ -128,11 +147,11 @@ const toast = useToast()
 const stats = ref<DashboardStats | null>(null)
 const recentCharges = ref<ChargeListItem[]>([])
 const loading = ref(true)
-const hasLoaded = ref(false) // Previne múltiplas cargas
+const hasLoaded = ref(false)
 
 const loadData = async () => {
-  if (hasLoaded.value) return // Já carregou
-  
+  if (hasLoaded.value) return
+
   loading.value = true
   try {
     const [statsData, chargesData] = await Promise.all([
@@ -148,7 +167,7 @@ const loadData = async () => {
     toast.add({
       severity: 'error',
       summary: 'Erro',
-      detail: 'Não foi possível carregar os dados',
+      detail: 'Nao foi possivel carregar os dados',
       life: 3000,
     })
   } finally {
@@ -169,20 +188,20 @@ const formatDate = (dateString: string): string => {
 
 const getStatusLabel = (status: string): string => {
   const labels: Record<string, string> = {
-    'PENDING': 'Pendente',
-    'PAID': 'Pago',
-    'EXPIRED': 'Expirado',
-    'CANCELLED': 'Cancelado',
+    PENDING: 'Pendente',
+    PAID: 'Pago',
+    EXPIRED: 'Expirado',
+    CANCELLED: 'Cancelado',
   }
   return labels[status] || status
 }
 
 const getStatusSeverity = (status: string): string => {
   const severities: Record<string, string> = {
-    'PENDING': 'warning',
-    'PAID': 'success',
-    'EXPIRED': 'danger',
-    'CANCELLED': 'secondary',
+    PENDING: 'warning',
+    PAID: 'success',
+    EXPIRED: 'danger',
+    CANCELLED: 'secondary',
   }
   return severities[status] || 'info'
 }

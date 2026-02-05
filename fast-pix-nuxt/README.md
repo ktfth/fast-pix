@@ -1,6 +1,6 @@
 # FastPix Nuxt Admin
 
-Aplicação administrativa para gerenciamento de cobranças PIX usando a API FastPix.
+Aplicação administrativa para gerenciamento de cobranças PIX usando a API FastPix com autenticação via Keycloak.
 
 ## 🚀 Tecnologias
 
@@ -9,21 +9,19 @@ Aplicação administrativa para gerenciamento de cobranças PIX usando a API Fas
 - **PrimeVue** - Biblioteca de componentes UI
 - **Pinia** - Gerenciamento de estado
 - **Tailwind CSS** - Estilização
-- **Fetch ($fetch)** - Cliente HTTP
+- **Keycloak JS** - Autenticação SSO
 
 ## 📋 Pré-requisitos
 
-- Node.js 18+ 
+- Node.js 18+
 - npm ou yarn
-- API FastPix rodando em `http://localhost:5180`
+- Kong + API FastPix rodando (padrão `http://localhost:8002`)
+- Keycloak rodando (padrão `http://localhost:8081`)
 - (Opcional) Docker para rodar a stack completa via `infra/`
 
 ## 🔧 Instalação
 
 ```bash
-# Clonar o repositório (se aplicável)
-git clone <url-do-repositorio>
-
 # Entrar no diretório
 cd fast-pix-nuxt
 
@@ -34,7 +32,10 @@ npm install
 cp .env.example .env
 
 # Editar .env se necessário
-# NUXT_PUBLIC_API_BASE_URL=http://localhost:5180
+# NUXT_PUBLIC_API_BASE_URL=http://localhost:8002
+# NUXT_PUBLIC_KEYCLOAK_URL=http://localhost:8081
+# NUXT_PUBLIC_KEYCLOAK_REALM=fastpix
+# NUXT_PUBLIC_KEYCLOAK_CLIENT_ID=fastpix-admin
 ```
 
 ## 🏃 Executando
@@ -60,10 +61,9 @@ docker compose up --build
 ```
 
 URLs:
-- API: `http://localhost:${APP_PORT}`
+- Kong (proxy): `http://localhost:${KONG_PROXY_PORT}`
+- Keycloak: `http://localhost:${KEYCLOAK_PORT}`
 - Web (Nuxt): `http://localhost:${WEB_PORT}`
-
-Dentro do container, a UI fala com a API usando `http://api:8080`.
 
 ## 📁 Estrutura do Projeto
 
@@ -72,11 +72,8 @@ fast-pix-nuxt/
 ├── assets/           # CSS e recursos estáticos
 │   └── css/
 │       └── main.css
-├── components/       # Componentes reutilizáveis
-│   ├── charges/     # Componentes específicos de cobranças
-│   └── ui/          # Componentes UI genéricos
 ├── composables/      # Lógica reutilizável
-│   ├── useAuth.ts           # Autenticação
+│   ├── useAuth.ts           # Autenticação com Keycloak
 │   └── useFastPixApi.ts     # Cliente da API
 ├── layouts/          # Layouts da aplicação
 │   └── default.vue          # Layout padrão com menu
@@ -84,18 +81,19 @@ fast-pix-nuxt/
 │   └── auth.ts              # Proteção de rotas autenticadas
 ├── pages/            # Rotas automáticas
 │   ├── index.vue            # Dashboard
-│   ├── login.vue            # Login
-│   ├── register.vue         # Registro de clientes API
+│   ├── login.vue            # Login (Keycloak)
+│   ├── register.vue         # Aviso de cadastro centralizado
 │   └── charges/
 │       ├── index.vue        # Lista de cobranças
 │       ├── create.vue       # Criar cobrança
 │       └── [id].vue         # Detalhes da cobrança
 ├── plugins/          # Plugins Nuxt
+│   ├── keycloak.client.ts   # Inicialização do Keycloak
 │   └── primevue.ts          # Configuração PrimeVue
 ├── stores/           # Pinia stores
 │   └── auth.ts              # Store de autenticação
-├── types/            # Definições TypeScript
-│   └── api.ts               # Tipos da API
+├── public/           # Arquivos públicos
+│   └── silent-check-sso.html
 ├── .env              # Variáveis de ambiente
 ├── .env.example      # Exemplo de variáveis
 ├── nuxt.config.ts    # Configuração do Nuxt
@@ -103,20 +101,21 @@ fast-pix-nuxt/
 └── tsconfig.json     # Configuração TypeScript
 ```
 
-## 🔐 Autenticação
+## 🔐 Autenticação (Keycloak)
 
-A aplicação usa autenticação baseada em JWT:
+A aplicação usa SSO via Keycloak:
 
-1. Faça login com `clientId` e `clientSecret`
-2. O token JWT é armazenado no `localStorage`
-3. Todas as requisições à API incluem o token no header `Authorization: Bearer {token}`
-4. O middleware `auth.ts` protege rotas que requerem autenticação
+1. Usuário acessa `/login`
+2. Redirecionamento para o Keycloak
+3. Token OIDC recebido e mantido em memória
+4. Requisições à API incluem `Authorization: Bearer {token}`
+5. Middleware protege rotas autenticadas
 
 ### Credenciais de Desenvolvimento
 
 ```
-Client ID: dev-client
-Client Secret: dev-client-secret
+Usuario: fastpix-admin
+Senha: fastpix
 ```
 
 ## 📄 Páginas
@@ -127,8 +126,7 @@ Client Secret: dev-client-secret
 - Acesso rápido para criar nova cobrança
 
 ### Login (`/login`)
-- Autenticação com clientId e clientSecret
-- Validação de credenciais
+- Autenticação via Keycloak
 - Redirecionamento automático após login
 
 ### Nova Cobrança (`/charges/create`)
@@ -149,141 +147,44 @@ Client Secret: dev-client-secret
 - Cópia do código PIX
 
 ### Registro (`/register`)
-- Formulário para registro de novos clientes API
-- **Nota**: Endpoint ainda não implementado na API
+- Cadastro é centralizado no Keycloak
 
 ## 🔌 API Endpoints Utilizados
 
 ```
-POST   /auth/token              # Login
 GET    /api/charges/stats       # Estatísticas
 GET    /api/charges/list        # Lista de cobranças
 GET    /api/charges/{id}        # Detalhes da cobrança
 POST   /api/charges/pix         # Criar cobrança PIX
-```
-
-## 🎨 Componentes PrimeVue
-
-A aplicação utiliza os seguintes componentes:
-
-- **Card** - Cards de conteúdo
-- **Button** - Botões
-- **InputText** - Campos de texto
-- **Password** - Campos de senha
-- **InputNumber** - Campos numéricos
-- **Calendar** - Seletor de data
-- **Textarea** - Áreas de texto
-- **DataTable** - Tabelas de dados
-- **Toast** - Notificações
-- **Dialog** - Diálogos
-- **Badge** - Badges de status
-- **Breadcrumb** - Breadcrumb de navegação
-- **Menubar** - Menu principal
-- **ProgressSpinner** - Loading spinner
-
-## 🛠️ Composables
-
-### `useAuth()`
-
-```typescript
-const auth = useAuth()
-
-// Login
-await auth.login({ clientId, clientSecret })
-
-// Logout
-auth.logout()
-
-// Verificar autenticação
-auth.checkAuth()
-
-// Estado
-auth.isAuthenticated.value
-auth.token.value
-```
-
-### `useFastPixApi()`
-
-```typescript
-const api = useFastPixApi()
-
-// Criar cobrança
-const charge = await api.createCharge(request)
-
-// Listar cobranças
-const list = await api.listCharges(page, pageSize)
-
-// Obter cobrança
-const charge = await api.getCharge(id)
-
-// Obter estatísticas
-const stats = await api.getStats()
-```
-
-## 🔄 Fluxo de Autenticação
-
-```
-1. Usuário acessa /login
-2. Insere clientId e clientSecret
-3. POST /auth/token → Recebe JWT
-4. JWT salvo no localStorage
-5. Pinia store atualizado
-6. Redirecionado para /
-7. Todas as chamadas API incluem JWT
-8. Middleware protege rotas autenticadas
+POST   /api/open-finance/validate-capacity
 ```
 
 ## 📝 Variáveis de Ambiente
 
 ```bash
-# Base URL da API FastPix
-NUXT_PUBLIC_API_BASE_URL=http://localhost:5180
-```
+# Base URL do Kong
+NUXT_PUBLIC_API_BASE_URL=http://localhost:8002
 
-Quando rodando no Docker Compose:
-```
-NUXT_PUBLIC_API_BASE_URL=http://api:8080
-```
-
-## 🚧 Funcionalidades Pendentes
-
-- [ ] Endpoint de registro de clientes API
-- [ ] Filtros avançados na listagem
-- [ ] Exportação de relatórios
-- [ ] Webhooks de notificação
-- [ ] Dark mode
-- [ ] Refresh automático de cobranças pendentes
-
-## 📦 Build para Produção
-
-```bash
-# Gerar build otimizado
-npm run build
-
-# A saída estará em .output/
-
-# Para servir:
-node .output/server/index.mjs
+# Keycloak
+NUXT_PUBLIC_KEYCLOAK_URL=http://localhost:8081
+NUXT_PUBLIC_KEYCLOAK_REALM=fastpix
+NUXT_PUBLIC_KEYCLOAK_CLIENT_ID=fastpix-admin
 ```
 
 ## 🐛 Troubleshooting
 
 ### Erro de CORS
-Certifique-se que a API está configurada para aceitar requisições de `http://localhost:3000`
+Certifique-se que o Kong está configurado para aceitar `http://localhost:3000`.
 
 ### Token expirado
-Faça logout e login novamente para renovar o token
+A sessão é renovada automaticamente. Se falhar, faça logout e login novamente.
 
 ### Erro 401 Unauthorized
 Verifique se:
-- O token está presente no localStorage
-- O token não expirou
-- As credenciais são válidas
+- O token do Keycloak foi emitido
+- O Keycloak está acessível
+- O Kong está roteando para a API
 
 ## 📄 Licença
 
 Este projeto é parte do sistema FastPix BFF.
-
-## 👥 Suporte
-
-Para suporte e dúvidas, consulte a documentação da API FastPix.

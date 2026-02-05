@@ -1,0 +1,57 @@
+{
+  "realm": "fastpix",
+  "enabled": true,
+  "displayName": "FastPix",
+  "roles": {
+    "realm": [
+      {
+        "name": "charges:read"
+      },
+      {
+        "name": "charges:write"
+      }
+    ]
+  },
+  "users": [
+    {
+      "username": "fastpix-admin",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "FastPix",
+      "lastName": "Admin",
+      "email": "admin@fastpix.local",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "fastpix",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "charges:read",
+        "charges:write"
+      ]
+    }
+  ],
+  "clients": [
+    {
+      "clientId": "fastpix-admin",
+      "name": "FastPix Admin",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "implicitFlowEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": [
+        "http://localhost:3000/*",
+        "http://localhost:3001/*"
+      ],
+      "webOrigins": [
+        "http://localhost:3000",
+        "http://localhost:3001"
+      ],
+      "fullScopeAllowed": true
+    }
+  ]
+}

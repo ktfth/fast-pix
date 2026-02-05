@@ -1,18 +1,15 @@
-export default defineNuxtRouteMiddleware((to, from) => {
+export default defineNuxtRouteMiddleware(async (to) => {
   const auth = useAuth()
 
-  // Carrega do storage apenas uma vez
-  if (!auth.isAuthenticated.value) {
-    auth.checkAuth()
-  }
+  await auth.ensureReady()
 
-  // Se não está autenticado e não está na página de login
-  if (!auth.isAuthenticated.value && to.path !== '/login' && to.path !== '/register') {
+  const isAuthenticated = auth.isAuthenticated.value
+
+  if (!isAuthenticated && !['/login', '/register'].includes(to.path)) {
     return navigateTo('/login')
   }
 
-  // Se está autenticado e tenta acessar login, redireciona para dashboard
-  if (auth.isAuthenticated.value && (to.path === '/login' || to.path === '/register')) {
+  if (isAuthenticated && ['/login', '/register'].includes(to.path)) {
     return navigateTo('/')
   }
 })
