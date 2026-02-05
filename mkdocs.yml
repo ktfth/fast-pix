@@ -3,6 +3,7 @@ site_description: Documentacao oficial da API BFF do FastPix.
 
 nav:
   - Inicio: index.md
+  - Indice de Documentacao: DOC_INDEX.md
   - Uso da Aplicacao: USAGE.md
   - API: API.md
   - Codigos de Erro: ERROR_CODES.md
