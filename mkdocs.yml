@@ -10,6 +10,9 @@ nav:
   - Testes: TESTING.md
   - Especificacao Tecnica: TECHNICAL_SPEC.md
   - Rastreabilidade: TRACEABILITY.md
+  - Anti-Fraude Social:
+      - Guia de Implementacao: ANTI_FRAUD_README.md
+      - Especificacao Completa: ANTI_FRAUD_SOCIAL_SPEC.md
 
 theme:
   name: material
