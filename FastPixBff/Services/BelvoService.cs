@@ -20,6 +20,16 @@ public interface IOpenFinanceService
     /// <returns>Resposta com decisão (aprovado/rejeitado) e detalhes do saldo.</returns>
     /// <exception cref="BelvoException">Quando ocorre erro na integração com Belvo.</exception>
     Task<OpenFinanceCapacityResponse> ValidateCapacityAsync(OpenFinanceCapacityRequest request, CancellationToken ct = default);
+    
+    /// <summary>
+    /// Obtém score contextual privado baseado em dados do Open Finance.
+    /// Score entre 0-100 calculado a partir de saldo, histórico de transações e comportamento financeiro.
+    /// </summary>
+    /// <param name="linkId">ID do link Open Finance do usuário.</param>
+    /// <param name="ct">Token de cancelamento.</param>
+    /// <returns>Score contextual com confidence e validade.</returns>
+    /// <exception cref="BelvoException">Quando ocorre erro na integração com Belvo.</exception>
+    Task<ScoreContextual> GetContextualScoreAsync(string linkId, CancellationToken ct = default);
 }
 
 /// <summary>
@@ -157,6 +167,91 @@ public sealed class BelvoService(HttpClient http, IConfiguration config) : IOpen
         if (!element.TryGetProperty(property, out var prop))
             return false;
         return prop.ValueKind == JsonValueKind.Number && prop.TryGetDecimal(out value);
+    }
+    
+    /// <summary>
+    /// Obtém score contextual privado baseado em dados do Open Finance.
+    /// Score simplificado baseado em saldo disponível e histórico de transações.
+    /// Em produção, usar algoritmo mais sofisticado considerando múltiplos fatores.
+    /// </summary>
+    public async Task<ScoreContextual> GetContextualScoreAsync(string linkId, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(linkId))
+            throw new BelvoException("linkId é obrigatório para obter score contextual.", HttpStatusCode.BadRequest);
+        
+        try
+        {
+            // Obter saldo disponível
+            // OpenFinanceCapacityRequest(DocumentId, ClaimedAmount, Currency, LinkId, FromDate, ToDate, Reference)
+            var balanceRequest = new OpenFinanceCapacityRequest(
+                DocumentId: linkId,
+                ClaimedAmount: 0,
+                Currency: "BRL",
+                LinkId: linkId);
+            var availableBalance = await GetAvailableBalanceAsync(balanceRequest, ct).ConfigureAwait(false);
+            
+            // Calcular score simples baseado em saldo
+            // Em produção, considerar: histórico de transações, receita recorrente,
+            // despesas, inadimplências, etc.
+            var score = CalculateSimpleScore(availableBalance);
+            var confidence = CalculateConfidence(availableBalance);
+            var now = DateTime.UtcNow;
+            
+            return new ScoreContextual
+            {
+                Value = score,
+                Confidence = confidence,
+                CalculatedAt = now,
+                ExpiresAt = now.AddDays(30), // Validade padrão Open Finance
+                Source = "belvo"
+            };
+        }
+        catch (BelvoException)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            throw new BelvoException($"Erro ao calcular score contextual: {ex.Message}", HttpStatusCode.InternalServerError);
+        }
+    }
+    
+    /// <summary>
+    /// Calcula score simples (0-100) baseado em saldo disponível.
+    /// Fórmula simplificada para demonstração.
+    /// </summary>
+    private static decimal CalculateSimpleScore(decimal availableBalance)
+    {
+        // Score baseado em faixas de saldo
+        return availableBalance switch
+        {
+            >= 100000m => 90m, // R$ 100k+ = score 90
+            >= 50000m => 80m,  // R$ 50k+ = score 80
+            >= 20000m => 70m,  // R$ 20k+ = score 70
+            >= 10000m => 60m,  // R$ 10k+ = score 60
+            >= 5000m => 50m,   // R$ 5k+ = score 50
+            >= 2000m => 40m,   // R$ 2k+ = score 40
+            >= 1000m => 30m,   // R$ 1k+ = score 30
+            _ => 20m           // < R$ 1k = score 20
+        };
+    }
+    
+    /// <summary>
+    /// Calcula confiança (0-1) do score baseado em disponibilidade de dados.
+    /// </summary>
+    private static decimal CalculateConfidence(decimal availableBalance)
+    {
+        // Confiança maior quando há saldo significativo
+        // (indica dados completos e atualizados)
+        return availableBalance switch
+        {
+            >= 10000m => 0.95m,
+            >= 5000m => 0.90m,
+            >= 2000m => 0.85m,
+            >= 1000m => 0.80m,
+            >= 500m => 0.75m,
+            _ => 0.70m
+        };
     }
 }
 

@@ -54,3 +54,4 @@ docker compose up --build
 - **Especificacao Tecnica:** arquitetura e decisoes de projeto.
 - **Rastreabilidade:** matriz e artefatos para auditoria ponta-a-ponta.
 - **Open Finance:** validacao de capacidade financeira via Belvo.
+- **[Sistema de Membership Dinamico](DYNAMIC_MEMBERSHIP_SPEC.md):** especificacao completa do sistema de membership com tiers dinamicos, policy engine, e score contextual privado.

@@ -36,4 +36,52 @@ public sealed class MockBelvoService : IOpenFinanceService
         var baseAmount = 1000 + (hash % 90000); // 1.000 a 90.999
         return baseAmount;
     }
+    
+    public Task<ScoreContextual> GetContextualScoreAsync(string linkId, CancellationToken ct = default)
+    {
+        // Mock: gerar score baseado em hash do linkId
+        var availableAmount = CalculateAvailableAmount(linkId);
+        var score = CalculateSimpleScore(availableAmount);
+        var confidence = CalculateConfidence(availableAmount);
+        var now = DateTime.UtcNow;
+        
+        var contextualScore = new ScoreContextual
+        {
+            Value = score,
+            Confidence = confidence,
+            CalculatedAt = now,
+            ExpiresAt = now.AddDays(30),
+            Source = "belvo-mock"
+        };
+        
+        return Task.FromResult(contextualScore);
+    }
+    
+    private static decimal CalculateSimpleScore(decimal availableBalance)
+    {
+        return availableBalance switch
+        {
+            >= 100000m => 90m,
+            >= 50000m => 80m,
+            >= 20000m => 70m,
+            >= 10000m => 60m,
+            >= 5000m => 50m,
+            >= 2000m => 40m,
+            >= 1000m => 30m,
+            _ => 20m
+        };
+    }
+    
+    private static decimal CalculateConfidence(decimal availableBalance)
+    {
+        return availableBalance switch
+        {
+            >= 10000m => 0.95m,
+            >= 5000m => 0.90m,
+            >= 2000m => 0.85m,
+            >= 1000m => 0.80m,
+            >= 500m => 0.75m,
+            _ => 0.70m
+        };
+    }
 }

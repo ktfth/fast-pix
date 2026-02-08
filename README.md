@@ -12,6 +12,7 @@ Sistema completo de geração e gerenciamento de cobranças PIX integrado com a 
 - ✅ **Gestão completa** de cobranças (listagem, detalhes, estatísticas)
 - ✅ **Autenticação robusta** (Keycloak SSO, JWT, API Key)
 - ✅ **Open Finance** - Validação de capacidade financeira via Belvo
+- ✅ **Membership Dinâmico** - Sistema de tiers automáticos baseado em score contextual privado
 - ✅ **Webhooks** para notificações em tempo real da Asaas
 - ✅ **Interface administrativa** responsiva com PrimeVue
 - ✅ **Observabilidade completa** (Jaeger, Prometheus, Grafana)
@@ -118,6 +119,7 @@ mkdocs serve
   - [TECHNICAL_SPEC.md](docs/TECHNICAL_SPEC.md) - Especificação técnica
   - [TRACEABILITY.md](docs/TRACEABILITY.md) - Rastreabilidade
   - [ERROR_CODES.md](docs/ERROR_CODES.md) - Catálogo de erros
+  - [DYNAMIC_MEMBERSHIP_SPEC.md](docs/DYNAMIC_MEMBERSHIP_SPEC.md) - Sistema de Membership Dinâmico
 
 ### Documentação Online
 

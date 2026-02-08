@@ -143,6 +143,8 @@ builder.Services.AddAuthorization(options =>
         policy.RequireAssertion(ctx => HasAccess(ctx.User, "charges:read", "charges:write", "charges:*")));
     options.AddPolicy("charges:write", policy =>
         policy.RequireAssertion(ctx => HasAccess(ctx.User, "charges:write", "charges:*")));
+    options.AddPolicy("membership:admin", policy =>
+        policy.RequireAssertion(ctx => HasAccess(ctx.User, "membership:admin", "admin", "admin:*")));
     options.FallbackPolicy = new AuthorizationPolicyBuilder()
         .RequireAuthenticatedUser()
         .Build();
@@ -210,6 +212,8 @@ builder.Services.AddDbContextPool<FastPixDbContext>(o =>
 
 // Serviços
 builder.Services.AddScoped<IChargeService, ChargeService>();
+builder.Services.AddScoped<IPolicyEngineService, PolicyEngineService>();
+builder.Services.AddScoped<IMembershipService, MembershipService>();
 
 // Health checks
 var asaasBaseUrl = builder.Configuration["Asaas:BaseUrl"] ?? "https://api-sandbox.asaas.com/v3/";
@@ -708,11 +712,177 @@ app.MapPost("/api/open-finance/validate-capacity", [Authorize(Policy = "charges:
 .WithName("ValidateOpenFinanceCapacity")
 .WithDescription("Valida capacidade financeira via Open Finance (Belvo)");
 
+// === MEMBERSHIP ===
+
+// Consulta de estado atual do membership (para o membro)
+app.MapGet("/api/membership/current", [Authorize] async (
+    HttpContext ctx,
+    IMembershipService membershipService,
+    CancellationToken ct) =>
+{
+    var subscriberId = GetSubscriberIdFromUser(ctx.User);
+    if (subscriberId == null)
+        return Results.Problem("SubscriberId não encontrado no token", statusCode: 400);
+
+    try
+    {
+        var response = await membershipService.GetCurrentStateAsync(subscriberId.Value, ct);
+        return Results.Ok(response);
+    }
+    catch (InvalidOperationException ex)
+    {
+        return Results.NotFound(new { error = ex.Message });
+    }
+})
+.RequireRateLimiting("api")
+.WithName("GetCurrentMembership")
+.WithDescription("Consulta estado atual do membership");
+
+// Histórico de mudanças (para o membro)
+app.MapGet("/api/membership/history", [Authorize] async (
+    HttpContext ctx,
+    IMembershipService membershipService,
+    int page = 1,
+    int pageSize = 20,
+    CancellationToken ct = default) =>
+{
+    var subscriberId = GetSubscriberIdFromUser(ctx.User);
+    if (subscriberId == null)
+        return Results.Problem("SubscriberId não encontrado no token", statusCode: 400);
+
+    if (page < 1 || pageSize < 1 || pageSize > 100)
+        return Results.ValidationProblem(new Dictionary<string, string[]>
+        {
+            ["page"] = ["Page deve ser >= 1"],
+            ["pageSize"] = ["PageSize deve estar entre 1 e 100"]
+        });
+
+    try
+    {
+        var response = await membershipService.GetHistoryAsync(subscriberId.Value, page, pageSize, ct);
+        return Results.Ok(response);
+    }
+    catch (InvalidOperationException ex)
+    {
+        return Results.NotFound(new { error = ex.Message });
+    }
+})
+.RequireRateLimiting("api")
+.WithName("GetMembershipHistory")
+.WithDescription("Consulta histórico de mudanças do membership");
+
+// Revalidação sob demanda
+app.MapPost("/api/membership/revalidate", [Authorize] async (
+    HttpContext ctx,
+    IMembershipService membershipService,
+    ILogger<Program> logger,
+    CancellationToken ct) =>
+{
+    var subscriberId = GetSubscriberIdFromUser(ctx.User);
+    if (subscriberId == null)
+        return Results.Problem("SubscriberId não encontrado no token", statusCode: 400);
+
+    try
+    {
+        var trackingId = await membershipService.RequestRevalidationAsync(subscriberId.Value, ct);
+        var estimatedCompletion = DateTime.UtcNow.AddMinutes(5);
+        
+        return Results.Accepted("/api/membership/current", new
+        {
+            message = "Revalidação iniciada",
+            estimatedCompletionAt = estimatedCompletion,
+            trackingId
+        });
+    }
+    catch (InvalidOperationException ex)
+    {
+        return Results.Problem(ex.Message, statusCode: 400);
+    }
+})
+.RequireRateLimiting("api")
+.WithName("RevalidateMembership")
+.WithDescription("Solicita revalidação do membership");
+
+// === MEMBERSHIP ADMIN ===
+
+// Consulta administrativa (detalhes completos incluindo score)
+app.MapGet("/api/admin/membership/{subscriberId:guid}", [Authorize(Policy = "membership:admin")] async (
+    Guid subscriberId,
+    IMembershipService membershipService,
+    CancellationToken ct) =>
+{
+    try
+    {
+        var response = await membershipService.GetAdminDetailsAsync(subscriberId, ct);
+        return Results.Ok(response);
+    }
+    catch (InvalidOperationException ex)
+    {
+        return Results.NotFound(new { error = ex.Message });
+    }
+})
+.RequireRateLimiting("api")
+.WithName("GetMembershipAdmin")
+.WithDescription("Consulta detalhes administrativos do membership (admin only)");
+
+// Override manual de Tier
+app.MapPost("/api/admin/membership/{subscriberId:guid}/override", [Authorize(Policy = "membership:admin")] async (
+    Guid subscriberId,
+    MembershipOverrideRequest request,
+    IMembershipService membershipService,
+    HttpContext ctx,
+    CancellationToken ct) =>
+{
+    var adminId = ctx.User.FindFirstValue(ClaimTypes.NameIdentifier)
+        ?? ctx.User.FindFirstValue("sub")
+        ?? "unknown";
+    
+    var adminName = ctx.User.FindFirstValue(ClaimTypes.Name)
+        ?? ctx.User.FindFirstValue("preferred_username")
+        ?? "Unknown Admin";
+
+    if (string.IsNullOrWhiteSpace(request.Tier) || string.IsNullOrWhiteSpace(request.Reason))
+        return Results.ValidationProblem(new Dictionary<string, string[]>
+        {
+            ["tier"] = ["Tier é obrigatório"],
+            ["reason"] = ["Reason é obrigatório"]
+        });
+
+    if (request.DurationDays < 1 || request.DurationDays > 365)
+        return Results.ValidationProblem(new Dictionary<string, string[]>
+        {
+            ["durationDays"] = ["DurationDays deve estar entre 1 e 365"]
+        });
+
+    try
+    {
+        var response = await membershipService.ApplyOverrideAsync(
+            subscriberId, request, adminId, adminName, ct);
+        return Results.Ok(response);
+    }
+    catch (ArgumentException ex)
+    {
+        return Results.ValidationProblem(new Dictionary<string, string[]>
+        {
+            ["tier"] = [ex.Message]
+        });
+    }
+    catch (InvalidOperationException ex)
+    {
+        return Results.NotFound(new { error = ex.Message });
+    }
+})
+.RequireRateLimiting("api")
+.WithName("ApplyMembershipOverride")
+.WithDescription("Aplica override manual de Tier (admin only)");
+
 // === WEBHOOK ===
 app.MapPost("/webhooks/asaas", async (
     HttpRequest http,
     IAsaasService asaas,
     IChargeService chargeService,
+    IMembershipService membershipService,
+    FastPixDbContext db,
     ILogger<Program> log,
     CancellationToken ct) =>
 {
@@ -745,6 +915,37 @@ app.MapPost("/webhooks/asaas", async (
     if (newStatus.HasValue)
     {
         await chargeService.UpdateChargeStatusAsync(payload.Payment.Id, newStatus.Value, "WEBHOOK", null, ct);
+    }
+    
+    // Atualizar membership baseado em evento de pagamento
+    try
+    {
+        var charge = await db.Charges
+            .FirstOrDefaultAsync(c => c.AsaasPaymentId == payload.Payment.Id, ct);
+        
+        if (charge != null)
+        {
+            var paymentStatus = payload.Event switch
+            {
+                "PAYMENT_RECEIVED" => "RECEIVED",
+                "PAYMENT_CONFIRMED" => "RECEIVED",
+                "PAYMENT_OVERDUE" => "OVERDUE",
+                "PAYMENT_DELETED" => "CANCELLED",
+                _ => null
+            };
+            
+            if (paymentStatus != null)
+            {
+                await membershipService.UpdatePaymentStatusAsync(charge.SubscriberId, paymentStatus, ct);
+                log.LogInformation("Membership atualizado para subscriber {SubscriberId} com status {Status}",
+                    charge.SubscriberId, paymentStatus);
+            }
+        }
+    }
+    catch (Exception ex)
+    {
+        log.LogError(ex, "Erro ao atualizar membership no webhook");
+        // Não falhar o webhook por erro no membership
     }
 
     return Results.Ok(new { received = true });
@@ -961,6 +1162,22 @@ static bool HasAccess(ClaimsPrincipal user, params string[] allowedScopes)
     }
 
     return false;
+}
+
+static Guid? GetSubscriberIdFromUser(ClaimsPrincipal user)
+{
+    // Tenta extrair subscriber ID de diferentes claims
+    var subscriberIdClaim = user.FindFirstValue("subscriber_id")
+        ?? user.FindFirstValue("sub")
+        ?? user.FindFirstValue(ClaimTypes.NameIdentifier);
+    
+    if (string.IsNullOrWhiteSpace(subscriberIdClaim))
+        return null;
+    
+    if (Guid.TryParse(subscriberIdClaim, out var subscriberId))
+        return subscriberId;
+    
+    return null;
 }
 
 public partial class Program { }
