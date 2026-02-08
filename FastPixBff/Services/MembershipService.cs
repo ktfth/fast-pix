@@ -19,6 +19,7 @@ public interface IMembershipService
     Task<MembershipOverrideResponse> ApplyOverrideAsync(Guid subscriberId, MembershipOverrideRequest request, string adminId, string adminName, CancellationToken ct = default);
     Task EvaluateAndUpdateMembershipAsync(Guid subscriberId, CancellationToken ct = default);
     Task UpdatePaymentStatusAsync(Guid subscriberId, string status, CancellationToken ct = default);
+    Task UpdateScoreFromOpenFinanceAsync(Guid subscriberId, string linkId, CancellationToken ct = default);
 }
 
 /// <summary>
@@ -28,15 +29,18 @@ public class MembershipService : IMembershipService
 {
     private readonly FastPixDbContext _context;
     private readonly IPolicyEngineService _policyEngine;
+    private readonly IOpenFinanceService _openFinanceService;
     private readonly ILogger<MembershipService> _logger;
     
     public MembershipService(
         FastPixDbContext context,
         IPolicyEngineService policyEngine,
+        IOpenFinanceService openFinanceService,
         ILogger<MembershipService> logger)
     {
         _context = context;
         _policyEngine = policyEngine;
+        _openFinanceService = openFinanceService;
         _logger = logger;
     }
     
@@ -557,5 +561,38 @@ public class MembershipService : IMembershipService
             .FirstOrDefaultAsync(ct);
         
         return lastChange?.ChangedAt;
+    }
+    
+    public async Task UpdateScoreFromOpenFinanceAsync(Guid subscriberId, string linkId, CancellationToken ct = default)
+    {
+        var membership = await GetOrCreateMembershipAsync(subscriberId, ct);
+        
+        try
+        {
+            // Obter score contextual do Open Finance
+            var score = await _openFinanceService.GetContextualScoreAsync(linkId, ct);
+            
+            // Atualizar membership com novo score
+            membership.ContextualScore = score.Value;
+            membership.ScoreConfidence = score.Confidence;
+            membership.ScoreCalculatedAt = score.CalculatedAt;
+            membership.ScoreExpiresAt = score.ExpiresAt;
+            membership.ScoreSource = score.Source;
+            membership.UpdatedAt = DateTime.UtcNow;
+            
+            await _context.SaveChangesAsync(ct);
+            
+            _logger.LogInformation(
+                "Score atualizado para subscriber {SubscriberId}: {Score} (confiança {Confidence})",
+                subscriberId, score.Value, score.Confidence);
+            
+            // Reavaliar tier com novo score
+            await EvaluateAndUpdateMembershipAsync(subscriberId, ct);
+        }
+        catch (BelvoException ex)
+        {
+            _logger.LogError(ex, "Erro ao atualizar score do Open Finance para subscriber {SubscriberId}", subscriberId);
+            throw;
+        }
     }
 }

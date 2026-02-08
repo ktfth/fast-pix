@@ -888,6 +888,8 @@ app.MapPost("/webhooks/asaas", async (
     HttpRequest http,
     IAsaasService asaas,
     IChargeService chargeService,
+    IMembershipService membershipService,
+    FastPixDbContext db,
     ILogger<Program> log,
     CancellationToken ct) =>
 {
@@ -920,6 +922,37 @@ app.MapPost("/webhooks/asaas", async (
     if (newStatus.HasValue)
     {
         await chargeService.UpdateChargeStatusAsync(payload.Payment.Id, newStatus.Value, "WEBHOOK", null, ct);
+    }
+    
+    // Atualizar membership baseado em evento de pagamento
+    try
+    {
+        var charge = await db.Charges
+            .FirstOrDefaultAsync(c => c.AsaasPaymentId == payload.Payment.Id, ct);
+        
+        if (charge != null)
+        {
+            var paymentStatus = payload.Event switch
+            {
+                "PAYMENT_RECEIVED" => "RECEIVED",
+                "PAYMENT_CONFIRMED" => "RECEIVED",
+                "PAYMENT_OVERDUE" => "OVERDUE",
+                "PAYMENT_DELETED" => "CANCELLED",
+                _ => null
+            };
+            
+            if (paymentStatus != null)
+            {
+                await membershipService.UpdatePaymentStatusAsync(charge.SubscriberId, paymentStatus, ct);
+                log.LogInformation("Membership atualizado para subscriber {SubscriberId} com status {Status}",
+                    charge.SubscriberId, paymentStatus);
+            }
+        }
+    }
+    catch (Exception ex)
+    {
+        log.LogError(ex, "Erro ao atualizar membership no webhook");
+        // Não falhar o webhook por erro no membership
     }
 
     return Results.Ok(new { received = true });
