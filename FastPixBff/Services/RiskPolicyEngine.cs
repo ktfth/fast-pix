@@ -401,9 +401,33 @@ public sealed class RiskPolicyEngine
     }
 
     // Helper methods
-    private static bool IsInconsistent(Claim claim, Signal signal) => true; // Simplified
-    private static bool IsAmountDisproportion(decimal amount, CapacityLevel capacity) => 
-        capacity == CapacityLevel.VeryLow && amount > 1000;
+    
+    /// <summary>
+    /// Verifica inconsistência entre claim e signal.
+    /// TODO: Implement actual inconsistency detection logic based on business rules.
+    /// </summary>
+    private static bool IsInconsistent(Claim claim, Signal signal)
+    {
+        // Placeholder: sempre retorna true para desenvolvimento
+        // Em produção, implementar lógica real de correlação
+        return true;
+    }
+    
+    /// <summary>
+    /// Verifica se valor da cobrança é desproporcional à capacidade financeira.
+    /// </summary>
+    private static bool IsAmountDisproportion(decimal amount, CapacityLevel capacity)
+    {
+        return capacity switch
+        {
+            CapacityLevel.VeryLow => amount > 1000,
+            CapacityLevel.Low => amount > 5000,
+            CapacityLevel.Medium => amount > 20000,
+            CapacityLevel.High => amount > 100000,
+            CapacityLevel.VeryHigh => false, // No limit for very high capacity
+            _ => amount > 1000
+        };
+    }
     private static bool IsIncrementalPattern(List<decimal> amounts)
     {
         for (int i = 1; i < amounts.Count; i++)

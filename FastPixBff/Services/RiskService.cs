@@ -49,8 +49,25 @@ public sealed class RiskService
             profile.IsExpired = true;
             await _context.SaveChangesAsync(ct);
             
-            // Dispara reavaliação automática
-            _ = Task.Run(async () => await TriggerReevaluationAsync(subscriberId, "automatic_expiration", ct), ct);
+            // Dispara reavaliação automática em background
+            try
+            {
+                _ = Task.Run(async () => 
+                {
+                    try
+                    {
+                        await TriggerReevaluationAsync(subscriberId, "automatic_expiration", ct);
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogError(ex, "Error during automatic re-evaluation for {SubscriberId}", subscriberId);
+                    }
+                }, ct);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Failed to start automatic re-evaluation task for {SubscriberId}", subscriberId);
+            }
             
             return null;
         }
@@ -163,8 +180,12 @@ public sealed class RiskService
         try
         {
             // Aqui integraria com Belvo para obter sinais abstratos
-            // Por ora, simulamos a capacidade
-            var capacity = CapacityLevel.Medium; // Simulado
+            // TODO: Replace with actual Belvo API integration
+            // var belvoData = await _belvoService.GetAccountBalance(belvoLinkId);
+            // var capacity = AbstractCapacity(belvoData.AverageBalance);
+            
+            // Por ora, simulamos a capacidade como Medium
+            var capacity = CapacityLevel.Medium;
 
             // Cria prova de lastro
             var proof = new ProofOfReserve
@@ -242,8 +263,25 @@ public sealed class RiskService
         await _context.Claims.AddAsync(claim, ct);
         await _context.SaveChangesAsync(ct);
 
-        // Dispara reavaliação
-        _ = Task.Run(async () => await TriggerReevaluationAsync(subscriberId, "claim_declared", ct), ct);
+        // Dispara reavaliação em background
+        try
+        {
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    await TriggerReevaluationAsync(subscriberId, "claim_declared", ct);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError(ex, "Error during re-evaluation after claim for {SubscriberId}", subscriberId);
+                }
+            }, ct);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to start re-evaluation task for {SubscriberId}", subscriberId);
+        }
 
         return new DeclareClaimResponse(
             ClaimId: claim.Id,

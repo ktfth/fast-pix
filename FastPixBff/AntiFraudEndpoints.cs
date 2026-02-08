@@ -170,10 +170,14 @@ public static class AntiFraudEndpoints
             [FromServices] RiskService riskService,
             CancellationToken ct) =>
         {
+            // Validate and sanitize pagination parameters
+            var validatedPage = page > 0 ? page : 1;
+            var validatedPageSize = pageSize > 0 && pageSize <= 100 ? pageSize : 20;
+            
             var history = await riskService.GetEvaluationHistoryAsync(
                 subscriberId,
-                page > 0 ? page : 1,
-                pageSize > 0 && pageSize <= 100 ? pageSize : 20,
+                validatedPage,
+                validatedPageSize,
                 ct);
 
             return Results.Ok(history);
