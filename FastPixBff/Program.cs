@@ -143,6 +143,8 @@ builder.Services.AddAuthorization(options =>
         policy.RequireAssertion(ctx => HasAccess(ctx.User, "charges:read", "charges:write", "charges:*")));
     options.AddPolicy("charges:write", policy =>
         policy.RequireAssertion(ctx => HasAccess(ctx.User, "charges:write", "charges:*")));
+    options.AddPolicy("membership:admin", policy =>
+        policy.RequireAssertion(ctx => HasAccess(ctx.User, "membership:admin", "admin", "admin:*")));
     options.FallbackPolicy = new AuthorizationPolicyBuilder()
         .RequireAuthenticatedUser()
         .Build();
@@ -804,16 +806,11 @@ app.MapPost("/api/membership/revalidate", [Authorize] async (
 // === MEMBERSHIP ADMIN ===
 
 // Consulta administrativa (detalhes completos incluindo score)
-app.MapGet("/api/admin/membership/{subscriberId:guid}", [Authorize] async (
+app.MapGet("/api/admin/membership/{subscriberId:guid}", [Authorize(Policy = "membership:admin")] async (
     Guid subscriberId,
     IMembershipService membershipService,
-    HttpContext ctx,
     CancellationToken ct) =>
 {
-    // TODO: Verificar role admin
-    // if (!ctx.User.HasClaim("role", "membership:admin"))
-    //     return Results.Forbid();
-
     try
     {
         var response = await membershipService.GetAdminDetailsAsync(subscriberId, ct);
@@ -829,17 +826,13 @@ app.MapGet("/api/admin/membership/{subscriberId:guid}", [Authorize] async (
 .WithDescription("Consulta detalhes administrativos do membership (admin only)");
 
 // Override manual de Tier
-app.MapPost("/api/admin/membership/{subscriberId:guid}/override", [Authorize] async (
+app.MapPost("/api/admin/membership/{subscriberId:guid}/override", [Authorize(Policy = "membership:admin")] async (
     Guid subscriberId,
     MembershipOverrideRequest request,
     IMembershipService membershipService,
     HttpContext ctx,
     CancellationToken ct) =>
 {
-    // TODO: Verificar role admin
-    // if (!ctx.User.HasClaim("role", "membership:admin"))
-    //     return Results.Forbid();
-
     var adminId = ctx.User.FindFirstValue(ClaimTypes.NameIdentifier)
         ?? ctx.User.FindFirstValue("sub")
         ?? "unknown";

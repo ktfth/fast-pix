@@ -190,6 +190,8 @@ public class MembershipService : IMembershipService
         var membership = await GetOrCreateMembershipAsync(subscriberId, ct);
         
         // TODO: Implementar rate limiting (1x por semana)
+        // Criar tabela de tracking de revalidações por subscriber
+        // Verificar última revalidação e rejeitar se < 7 dias
         
         var trackingId = $"rev_{Guid.NewGuid():N}";
         
@@ -241,7 +243,13 @@ public class MembershipService : IMembershipService
             },
             BehaviorSignals = new BehaviorSignals
             {
-                SuspiciousActivityCount = 0, // TODO: Implementar rastreamento
+                // TODO: Buscar sinais reais do banco
+                // Criar tabela de tracking para:
+                // - suspiciousActivityCount (tentativas de fraude)
+                // - rateLimitViolations (violações de rate limit)
+                // - failedAuthCount (tentativas de auth falhadas)
+                // - chargebackCount (estornos)
+                SuspiciousActivityCount = 0,
                 RateLimitViolations = 0,
                 FailedAuthCount = 0,
                 ChargebackCount = 0
@@ -382,6 +390,7 @@ public class MembershipService : IMembershipService
             BehaviorSignals = new BehaviorSignalsInput
             {
                 // TODO: Buscar sinais reais do banco
+                // Mesma implementação necessária acima
                 SuspiciousActivityCount = 0,
                 FailedAuthCount = 0,
                 RateLimitViolations = 0,
