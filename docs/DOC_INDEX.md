@@ -22,6 +22,7 @@
 | [ERROR_CODES.md](./ERROR_CODES.md) | Catálogo de erros | RFC 7807, tipos de erro, solução de problemas |
 | [TESTING.md](./TESTING.md) | Guia de testes | SpecFlow, Newman, k6, execução de testes |
 | [TECHNICAL_SPEC.md](./TECHNICAL_SPEC.md) | Especificação técnica | Arquitetura, infraestrutura, decisões de design |
+| [PROVA_DE_LASTRO_SPEC.md](./PROVA_DE_LASTRO_SPEC.md) | **Especificação de Prova de Lastro** | Sistema de credenciais verificáveis para contextos de confiança |
 | [TRACEABILITY.md](./TRACEABILITY.md) | Matriz de rastreabilidade | Trilha de auditoria, artefatos, conformidade |
 
 ### Documentação de Componentes

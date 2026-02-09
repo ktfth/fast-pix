@@ -9,6 +9,7 @@ nav:
   - Codigos de Erro: ERROR_CODES.md
   - Testes: TESTING.md
   - Especificacao Tecnica: TECHNICAL_SPEC.md
+  - Prova de Lastro: PROVA_DE_LASTRO_SPEC.md
   - Rastreabilidade: TRACEABILITY.md
 
 theme:
