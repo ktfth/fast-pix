@@ -52,5 +52,6 @@ docker compose up --build
 - **Codigos de Erro:** catalogo de erros e padrao RFC 7807.
 - **Testes:** como executar SpecFlow, Postman/Newman e k6.
 - **Especificacao Tecnica:** arquitetura e decisoes de projeto.
+- **Prova de Lastro:** especificacao completa do sistema de credenciais verificaveis.
 - **Rastreabilidade:** matriz e artefatos para auditoria ponta-a-ponta.
 - **Open Finance:** validacao de capacidade financeira via Belvo.
